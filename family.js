@@ -47,5 +47,24 @@ const Family = (() => {
     if (!r.ok) throw Error(SAY[r.error] || 'That didn’t save on Ryan’s end. Try again in a minute.');
     if (s.from) try { keep('name', s.from); } catch {}
   }
-  return {send, newId, name: () => load('name', ''), sent: 0};
+  // ---------- what's in the fridge ----------
+  // Shown only once the script says its Gemini key works. The last answer is remembered so the button doesn't pop in late.
+  const FRIDGE = {off: 'Photos aren’t available right now, so type your ingredients instead.', fridgefull: 'That’s all the photos for today. Type your ingredients, or try again tomorrow.', fridgebusy: 'Too many photos at once. Wait a minute and try again, or type your ingredients.', files: 'That photo couldn’t be read. Try another one.', size: 'That photo is too big. Try another one.'};
+  const setFridge = on => { try { keep('fridge', on); } catch {} fam.fridgeOn = on; };
+  async function checkFridge() {
+    const to = window.RECIPE_BOX?.sendTo; if (!to) return setFridge(false);
+    try { const r = await fetch(to + '?ask=fridge'), v = await r.json().catch(() => ({})); if (r.ok) setFridge(v.fridge === true); } catch {} // offline: keep the last answer
+  }
+  async function fridge(photos) {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 60000); let r;
+    try {
+      const body = JSON.stringify({kind: 'fridge', files: await Promise.all(photos.map(async f => ({type: 'image/jpeg', data: await b64(f)})))});
+      r = await (await fetch(window.RECIPE_BOX.sendTo, {method: 'POST', body, signal: stop.signal})).json();
+    } catch { throw Error('That didn’t go through. Check your connection and try again, or type your ingredients.'); } finally { clearTimeout(t); }
+    if (r.ok) return (Array.isArray(r.items) ? r.items : []).filter(x => typeof x === 'string');
+    if (r.error === 'off') setFridge(false);
+    throw Error(FRIDGE[r.error] || 'The photo couldn’t be read this time. Try again, or type your ingredients.');
+  }
+  const fam = {fridge, checkFridge, fridgeOn: load('fridge', false) === true, send, newId, name: () => load('name', ''), sent: 0};
+  return fam;
 })();
