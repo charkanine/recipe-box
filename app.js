@@ -26,7 +26,7 @@ const ART = {
   dish: D(`<path d="M18 44q42-34 84 0z" fill="${M}"/><path d="M34 36l8 8M50 28l14 16M68 28l14 16" stroke="${K}" stroke-width="2.6"/><path d="M10 44h100l-8 28q-2 6-8 6H26q-6 0-8-6z" fill="#fff"/><path d="M15 58h90l-3 9H18z" fill="${R}"/><path d="M2 44h116v6H2z" fill="${K}"/>`)};
 const art = r => { const f = (r.folder + ' ' + r.title).toLowerCase(); for (const [k, x] of [['pie', /\b(pie|tart|cobbler|quiche)s?\b/], ['drink', /\b(drink|cocktail|punch|lemonade|smoothie|tea|juice|margarita)s?\b/], ['salad', /salad|slaw|greens/], ['soup', /soup|stew|chil[il]|chowder|broth|gumbo/], ['bread', /bread|toast|roll|biscuit|muffin|bun\b|sandwich/], ['egg', /breakfast|brunch|egg|pancake|omelet|waffle/], ['cake', /cake|dessert|cookie|frosting|brownie|sweet(?! potato)|fudge|candy/]]) if (x.test(f)) return ART[k]; return folderArt(r.folder); };
 const folderArt = f => { for (const [k, x] of [['dip', /appeti|dip|snack/], ['egg', /breakfast|brunch/], ['chicken', /chicken|turkey|poultry/], ['steak', /beef|steak/], ['pig', /pork|ham\b/], ['fish', /fish|seafood|shrimp/], ['pasta', /pasta|noodle/], ['soup', /soup|chili|stew/], ['salad', /salad/], ['corn', /side/], ['cake', /dessert|cake|bak|sweet/], ['drink', /drink|cocktail/], ['sauce', /sauce|season|dressing/], ['carrot', /meatless|veg/], ['bread', /bread/], ['tools', /tip/]]) if (x.test(f.toLowerCase())) return ART[k]; return ART.dish; };
-const S = {recipes: [], plan: [], groc: [], meta: {folders: [], aisles: C.AISLES, learned: {}}, folder: '', tag: '', q: '', sort: 'az', k: 1, size: {}, crowd: 0, wk: 0, ready: false, src: '', app: 'oe', have: [], ideas: [], jobs: [], drafts: [], edit: null, view: 'home'};
+const S = {recipes: [], plan: [], groc: [], meta: {folders: [], aisles: C.AISLES, learned: {}}, folder: '', tag: '', quick: [], q: '', sort: 'az', k: 1, size: {}, crowd: 0, wk: 0, ready: false, src: '', app: 'oe', have: [], ideas: [], jobs: [], drafts: [], edit: null, view: 'home'};
 let db = null, sample = null, assets = null, dl = null, imgMax = 0, webOK = false;
 const lines = t => t.split('\n').map(x => x.trim()).filter(Boolean);
 const isHead = l => /^[^:]{2,60}:$/.test(l);
@@ -222,6 +222,17 @@ function setLook(v) {
   document.querySelectorAll('.look button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === v));
 }
 try { setLook(localStorage.getItem('rb-look') === 'list' ? 'list' : 'tiles'); } catch {}
+// Quick filters beside Tags. To add one, give it a button in #quick and a test here. Several can be on at once, and one version of a recipe has to fit them all.
+// Total minutes, counting separate prep and cook times and the long end of a range. Anything that also has to chill, rest or marinate isn't quick.
+const totalMins = r => { const t = (r.time || '').toLowerCase(); if (/plus|overnight/.test(t)) return 0; return t.split(/,| and /).reduce((a, p) => a + mins({time: p.split(/ to |-|–/).pop()}), 0); };
+const isSauce = f => /sauce|season/i.test(f);
+const QUICK = {
+  quick: r => { const m = totalMins(r); return m > 0 && m <= 30 && (!isSauce(r.folder) || isSauce(S.folder)); },
+  pan: r => /\b(one|sheet)[ -](pan|pot)\b/i.test([r.title, ...r.tags].join(' ')),
+  crock: r => slow(r),
+  ahead: r => r.tags.includes('make ahead'),
+  cass: r => /\bcasserole/i.test([r.title, ...r.tags].join(' '))
+};
 function drawList() {
   const n = S.recipes.length; $('tools').hidden = !n;
   const kids = {}, tops = meals().filter(r => { const p = parentOf(r); if (p) (kids[p.id] ||= []).push(r); return !p; }), all = r => [r, ...(kids[r.id] || [])];
@@ -232,12 +243,13 @@ function drawList() {
   const tc = {}; inF.forEach(r => new Set(all(r).flatMap(x => x.tags)).forEach(t => tc[t] = (tc[t] || 0) + 1)); if (S.tag && !tc[S.tag]) S.tag = '';
   html($('tagbar'), Object.entries(tc).sort((a, b) => b[1] - a[1]).map(([t]) => `<button data-act="tag" data-t="${esc(t)}" aria-pressed="${S.tag === t}">${esc(t)}</button>`).join(''));
   $('tagw').hidden = !Object.keys(tc).length; $('tagb').textContent = S.tag ? 'Tag: ' + S.tag : 'Tags'; $('tagb').classList.toggle('on', !!S.tag); $('tagx').hidden = !S.tag;
+  $('quick').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', S.quick.includes(b.dataset.k)));
   const w = S.q.toLowerCase().split(/\s+/).filter(Boolean);
-  const out = inF.filter(r => (!S.tag || all(r).some(x => x.tags.includes(S.tag))) && (!w.length || (h => w.every(x => h.includes(x)))(all(r).map(x => [x.title, x.variant, x.folder, x.tags.join(' '), x.ingredients.join(' '), x.notes].join(' ')).join(' ').toLowerCase())));
+  const out = inF.filter(r => all(r).some(x => (!S.tag || x.tags.includes(S.tag)) && S.quick.every(k => QUICK[k](x))) && (!w.length || (h => w.every(x => h.includes(x)))(all(r).map(x => [x.title, x.variant, x.folder, x.tags.join(' '), slow(x) ? 'crockpot slow cooker' : '', x.ingredients.join(' '), x.notes].join(' ')).join(' ').toLowerCase())));
   out.sort(S.sort === 'az' ? (a, b) => a.title.localeCompare(b.title) : (a, b) => b.created - a.created);
   html($('grid'), out.map(r => { const p = r.photos[0] && pid(r.photos[0]), v = kids[r.id]?.length, n = r.ingredients.length && baseN(r), k = sizeOf(r), made = n ? madeOf(r, k) : ''; return `<div class="card" style="--t:${tint(r.folder)}"><a class="cl" href="#recipe-${esc(r.id)}"><div class="pic star8">${p ? `<img loading="lazy" alt="" src="${esc(p)}">` : art(r)}${all(r).some(x => x.fav) ? '<span class="star" aria-label="Favorite">★</span>' : ''}${v ? `<span class="vers">${v + 1} versions</span>` : ''}</div><div class="t"><div class="name">${esc(r.title)}</div><small>${esc([r.folder, r.time].filter(Boolean).join(', '))}${v ? `<span class="lv">${r.folder || r.time ? ', ' : ''}${v + 1} versions</span>` : ''}</small></div></a>${n ? `<div class="cs ${k !== 1 ? 'on' : ''}"><button data-act="csize" data-id="${esc(r.id)}" data-n="-1" aria-label="Make less ${esc(r.title)}" ${n * k <= stepOf(r) ? 'disabled' : ''}>−</button><span aria-live="polite">${esc(made)}</span><button data-act="csize" data-id="${esc(r.id)}" data-n="1" aria-label="Make more ${esc(r.title)}">+</button></div>` : ''}</div>`; }).join(''));
   $('crowdx').hidden = !S.crowd && !Object.keys(S.size).length; if (document.activeElement !== $('crowd')) $('crowd').value = S.crowd || '';
-  $('none').hidden = !n || out.length > 0;
+  $('none').hidden = !n || out.length > 0; $('nonex').hidden = !S.tag && !S.quick.length && !S.q;
 }
 const unitOf = r => { const w = r.servings.replace(/^\D*[\d\s.\/–-]+(?:to\s*\d+)?/i, '').trim(); return w || 'servings'; };
 const baseN = r => C.serves(r.servings);
@@ -675,7 +687,7 @@ async function saveDrafts(b) {
     n++; S.drafts.splice(S.drafts.indexOf(d), 1);
   }
   drawDrafts(); toast(`Saved ${n === 1 ? '1 recipe' : n + ' recipes'}${lost ? `, but ${lost} photo${lost > 1 ? 's' : ''} didn’t save` : ''}.`);
-  if (!S.drafts.length && !S.jobs.some(j => j.state !== 'done')) { S.jobs = []; drawJobs(); S.folder = S.tag = S.q = $('q').value = ''; location.hash = 'recipes'; }
+  if (!S.drafts.length && !S.jobs.some(j => j.state !== 'done')) { S.jobs = []; drawJobs(); S.quick = []; S.folder = S.tag = S.q = $('q').value = ''; location.hash = 'recipes'; }
 }
 const SRC = {web: ['Import from a Website', 'webbox'], file: ['Import a PDF or File', 'filebox aibox'], photo: ['Import from a Photo', 'filebox onebox aibox'], text: ['Paste Text', 'textbox aibox'], app: ['Move from Another App', 'appbox filebox textbox aibox']};
 const DROP = {file: ['Drop files here, or tap to choose', 'PDF, Word, text, web pages, spreadsheets or a ZIP'], photo: ['Take or choose photos', 'Recipe cards, cookbook pages or screenshots'], app: ['Drop files here, or tap to choose', 'PDFs, photos, notes, ZIPs']};
@@ -692,7 +704,7 @@ const copy = (t, m) => navigator.clipboard.writeText(t).then(() => toast(m), () 
 // ---------- actions ----------
 const A = {
   new: () => openEdit(null), totips: () => { location.hash = 'tips'; }, newtip: () => { openEdit(null); $('eh').textContent = 'Send a Tip'; $('e-folder').value = TIP; $('e-notes').focus(); $('e-title').focus(); }, add: () => { location.hash = 'add'; if (S.view === 'import') setSrc(''); }, from: b => { location.hash = 'add-' + b.dataset.s; }, 'import-oe': () => { setApp('oe'); location.hash = 'add-app'; }, 'import-notes': () => { setApp('notes'); location.hash = 'add-app'; },
-  cat: b => { S.folder = b.dataset.f; S.tag = S.q = $('q').value = ''; location.hash = 'recipes'; },
+  cat: b => { S.quick = []; S.folder = b.dataset.f; S.tag = S.q = $('q').value = ''; location.hash = 'recipes'; },
   snap: () => $('fridge').click(), unhave: b => setHave(S.have.filter((_, i) => i !== +b.dataset.i)), nohave: () => { const o = S.have; setHave([]); toast('Cleared', 'Undo', () => setHave(o)); }, kinds: b => { S.allKinds = b.dataset.s === 'all'; S.more = 0; render(); }, morem: () => { S.more = (S.more || 0) + 12; render(); }, think,
   keep: async b => {
     const r = S.ideas[+b.dataset.i], id = uid(), by = myName();
@@ -702,7 +714,7 @@ const A = {
     }
     b.disabled = true; if (await put('recipes', {...r, photos: [], fav: false, created: Date.now(), by, id, source: 'Idea from Claude'})) { r.saved = id; render(); toast(`Saved ${r.title}`); }
   },
-  folder: b => { S.folder = b.dataset.f; S.tag = ''; render(); }, tag: b => { S.tag = S.tag === b.dataset.t ? '' : b.dataset.t; openTags(false); render(); $('tagb').focus(); }, tags: () => openTags($('tagbar').hidden), notag: () => { S.tag = ''; render(); $('tagb').focus(); }, gotag: b => { S.folder = ''; S.tag = b.dataset.t; location.hash = 'recipes'; },
+  folder: b => { S.folder = b.dataset.f; S.tag = ''; render(); }, tag: b => { S.tag = S.tag === b.dataset.t ? '' : b.dataset.t; openTags(false); render(); $('tagb').focus(); }, tags: () => openTags($('tagbar').hidden), notag: () => { S.tag = ''; render(); $('tagb').focus(); }, quick: b => { const k = b.dataset.k; S.quick = S.quick.includes(k) ? S.quick.filter(x => x !== k) : [...S.quick, k]; render(); }, nofilt: () => { S.quick = []; S.tag = S.q = $('q').value = ''; render(); $('tagb').focus(); }, gotag: b => { S.quick = []; S.folder = ''; S.tag = b.dataset.t; location.hash = 'recipes'; },
   more: moreBox, back: () => { location.hash = isTip(byId(S.rid) || {}) && S.from === 'recipes' ? 'tips' : S.from || 'recipes'; }, close: b => (b.closest('dialog')).close(),
   fav: () => { const r = byId(S.rid); put('recipes', {...r, fav: !r.fav}); }, editr: () => openEdit(byId(S.rid)),
   copyr: () => { const r = byId(S.rid); copy([r.title, [r.servings && 'Servings: ' + (S.k === 1 ? r.servings : C.fmt(baseN(r) * S.k)), r.time && 'Time: ' + r.time].filter(Boolean).join('\n'), 'Ingredients\n' + r.ingredients.map(l => C.scale(l, S.k)).join('\n'), 'Steps\n' + r.steps.map((s, i) => `${i + 1}. ${s}`).join('\n'), r.notes && 'Notes\n' + r.notes, r.source].filter(Boolean).join('\n\n'), 'Recipe copied, ready to paste into a message.'); },
@@ -778,7 +790,7 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => { const {d, k} = e.target.dataset; if (d && k) { const v = e.target.value, x = S.drafts.find(y => y.id === d); x[k] = k === 'tags' ? v.split(',').map(s => s.trim()).filter(Boolean) : ['ingredients', 'steps'].includes(k) ? lines(v) : v; if (x.ingredients.length || x.steps.length) x.photoOnly = false; } });
 $('drafts').addEventListener('focusout', () => setTimeout(() => { if (S.redraw) drawDrafts(); }));
 $('drafts').addEventListener('toggle', e => { const i = e.target.dataset?.det; if (i) e.target.open ? openD.add(i) : openD.delete(i); }, true);
-$('q').oninput = e => { S.q = e.target.value; if (S.view === 'home') { S.folder = S.tag = ''; location.hash = 'recipes'; } else drawList(); }; $('sort').onchange = e => { S.sort = e.target.value; drawList(); };
+$('q').oninput = e => { S.q = e.target.value; if (S.view === 'home') { S.quick = []; S.folder = S.tag = ''; location.hash = 'recipes'; } else drawList(); }; $('sort').onchange = e => { S.sort = e.target.value; drawList(); };
 document.addEventListener('submit', e => { if (e.target.id !== 'servask') return; e.preventDefault(); const v = parseInt($('servset').value); if (v > 0) put('recipes', {...byId(S.rid), servings: String(v), est: false}); });
 $('gform').onsubmit = e => { e.preventDefault(); const t = $('gadd').value.trim(); if (!t) return; $('gadd').value = ''; shopAdd([{line: t.slice(0, 200)}]); };
 $('webform').onsubmit = e => { e.preventDefault(); if (addLink($('link').value)) $('link').value = ''; else toast('Paste the full link to the recipe’s page.'); };
