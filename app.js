@@ -446,33 +446,106 @@ async function shopAdd(list) { // [{line, from}]
   } return n;
 }
 
-// ---------- i don't wanna think ----------
-// Deals up to five random dinners face down. Each card has its own number, shape and color to pick by. Nothing is saved.
-const SHAPES = {Circle: '<circle cx="50" cy="50" r="44"/>', Square: '<rect x="9" y="9" width="82" height="82" rx="7"/>', Diamond: '<path d="M50 2l45 48-45 48L5 50z"/>', Triangle: '<path d="M50 6l47 84H3z"/>', Star: '<path d="M50 2l14 31 34 4-25 23 7 34-30-17-30 17 7-34L2 37l34-4z"/>', Heart: '<path d="M50 92Q4 58 6 32 9 10 29 10q14 0 21 15Q57 10 71 10q20 0 23 22 2 26-44 60z"/>'};
-const SHADES = [['Red', '#c4161c', '#fff'], ['Teal', '#14776f', '#fff'], ['Blue', '#2f5597', '#fff'], ['Purple', '#7a4a8c', '#fff'], ['Yellow', '#f2bb35', K], ['Pink', '#f0a3a2', K]];
 const mix = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; };
-let sup = null;
-function deal() {
-  const pool = meals().filter(r => isDinner(r) && !r.tags.includes('holiday')), last = new Set(sup?.cards.map(c => c.r.id)), L = mix(pool).sort((a, b) => last.has(a.id) - last.has(b.id)); // a new deal brings new dinners when there are enough
-  if (L.length < 2) return toast('Save a few dinner recipes first.');
-  const got = [], kinds = {}; for (const r of L) { const p = protOf(r); if (got.length < 5 && (kinds[p] || 0) < 2) { got.push(r); kinds[p] = (kinds[p] || 0) + 1; } } for (const r of L) if (got.length < 5 && !got.includes(r)) got.push(r);
-  const sh = mix(Object.keys(SHAPES)), co = mix(SHADES), nu = mix([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, got.length).sort((a, b) => a - b);
-  sup = {cards: mix(got).map((r, i) => ({r, shape: sh[i], c: co[i], n: nu[i]})), won: -1}; sup.cards.forEach(({r}) => { if (r.photos[0]) new Image().src = pid(r.photos[0]); });
-  box(`<h2>I Don’t Wanna Think</h2><p id="supsay" style="margin-top:8px">These dinners are face down. Pick a number, a shape or a color.</p><ul class="deal">${sup.cards.map(({shape, c, n}, i) => `<li style="--i:${i}"><button class="sc" data-act="suppick" data-i="${i}" aria-label="Number ${n}, ${c[0].toLowerCase()} ${shape.toLowerCase()}"><span class="in"><span class="bk"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="${c[1]}">${SHAPES[shape]}</g><text x="50" y="${shape === 'Triangle' ? 77 : shape === 'Heart' ? 59 : 64}" text-anchor="middle" font-size="38" font-weight="700" font-family="Besley,Georgia,serif" fill="${c[2]}">${n}</text></svg><span class="nm">${c[0]} ${shape}</span></span><span class="fr"></span></span></button></li>`).join('')}</ul><div class="won" id="won" role="status"><p class="soft">No peeking!</p></div><div class="foot" id="supfoot"><button data-act="surprise">Deal Again</button><button data-act="close">Close</button></div>`);
-  $('box').scrollTop = 0; document.querySelector('.sc')?.focus({preventScroll: true});
+// ---------- i don't wanna think: dot the waitress ----------
+// Dot asks three silly questions, then serves a dinner drawn at random from all of them, skipping ones she served lately. The answers feed her jokes, not the draw.
+// When a dinner happens to fit an answer's trait, the guest check says so. Otherwise she makes something up.
+// To add a question: [what she asks, then three answers as [answer, trait, comeback]]. Traits are the names in DOTHAS.
+const dotText = r => (r.title + ' ' + r.tags.join(' ')).toLowerCase(), dotIng = r => r.ingredients.join(' ').toLowerCase(), wait = r => /plus|overnight/.test(r.time);
+const DOTHAS = { // trait: [what the guest check says, which dinners have it]
+  poultry: ['a bird', r => protOf(r) === 'poultry'], beef: ['beef', r => protOf(r) === 'beef'], pork: ['pork', r => protOf(r) === 'pork'], seafood: ['seafood', r => protOf(r) === 'seafood'], meatless: ['hold the meat', r => protOf(r) === 'meatless'],
+  soup: ['a bowl and a spoon', soupy], pasta: ['noodles', r => /pasta|noodle|spaghetti|lasagna|ziti|orzo|ramen|udon|alfredo|fettuccine|pad thai|pho\b|mac\b|cacio/.test(dotText(r)) || /pasta/i.test(r.folder)],
+  quick: ['30 minutes or less', r => { const m = totalMins(r); return m > 0 && m <= 30; }], mid: ['about an hour', r => { const m = totalMins(r); return m > 30 && m <= 75; }], slow: ['takes its sweet time', r => slow(r) || wait(r) || totalMins(r) > 75],
+  cheesy: ['cheese', r => /chees|parmesan|mozzarella|cheddar|gouda|lasagna|enchilada/.test(dotText(r)) || (dotIng(r).match(/chees|mozzarella|cheddar/g) || []).length > 1], spicy: ['a little kick', r => /spicy|buffalo|cajun|chili|hot honey|bang bang|chipotle|gumbo|blackened/.test(dotText(r)) || /jalape|cayenne|sriracha|chipotle|gochujang|chili garlic|red pepper flakes|hot sauce/.test(dotIng(r))],
+  sweet: ['a sweet side', r => /honey|maple|sweet and|teriyaki|pineapple|orange|brown sugar|peach|mango|marmalade|glazed|bourbon/.test(dotText(r))], smoky: ['cookout style', r => /bbq|barbecue|smoked|grill|griddle|foil|\bribs|brisket/.test(dotText(r)) && !/short ribs/.test(dotText(r))],
+  creamy: ['creamy', r => /cream|alfredo|stroganoff|chowder|gravy|curry/.test(dotText(r)) || /heavy cream|sour cream|cream cheese|half.and.half/.test(dotIng(r))], comfort: ['comfort food', r => /meatloaf|pot pie|shepherd|casserole|gravy|mashed|pot roast|stew|goulash|smothered|fried|potato|chicken noodle|biscuit|\bbaked?\b/.test(dotText(r))],
+  hands: ['napkins required', r => /taco(?! soup| pasta| casserole)|sandwich|\bwrap|wings|sloppy|burrito|pizza|hot dog(?! chili)|melt\b|burger|shawarma|italian beef|\bribs|cones/.test(dotText(r)) && !/short ribs/.test(dotText(r))], travel: ['from out of town', r => /thai|cuban|peruvian|korean|mongolian|greek|curry|shawarma|udon|pho\b|ramen|tagine|coq|beijing|teriyaki|tso|paella|sushi|tuscan|cacio|enchilada|sesame|bunny|minestrone|french onion|fricass|stroganoff|tom yum|mediterranean|orange chicken/.test(dotText(r))]
+};
+const DOTASK = {
+  main: [
+    ['Quick, we gotta skip town. Pick a getaway car.', ['Pink Cadillac', 'beef', 'Two tons, tail fins, zero subtlety. Nobody’ll suspect a thing.'], ['Rowboat', 'seafood', 'Slowest getaway in history. I’ll pack sandwiches.'], ['Parade Float', 'poultry', 'Bold. We’ll be waving at the cops.']],
+    ['You’re pulling a bank job. Who’s your partner?', ['A Nosy Rooster', 'poultry', 'He’ll talk, hon. They always talk.'], ['A Bull in a Necktie', 'beef', 'Dresses better than my second husband.'], ['A Goldfish with a Record', 'seafood', 'Three-second memory. The perfect witness.']],
+    ['Your great-aunt passed. What’d she leave you?', ['A Haunted Teapot', 'soup', 'It only whistles show tunes. You’ll get used to it.'], ['One Cowboy Boot', 'beef', 'Just the left. Explains how she walked.'], ['A Mile of Yarn', 'pasta', 'Long, tangled and all yours. Like her stories.']],
+    ['Step right up. What are you winning at the fair?', ['The Blue Ribbon Pig', 'pork', 'Congratulations. He’s riding home in your lap.'], ['A Fish in a Bag', 'seafood', 'Name him, but don’t get attached.'], ['The Giant Zucchini', 'meatless', 'Nobody wins that, hon. They just get stuck with it.']],
+    ['Be honest. What’s rolling around in your purse?', ['Forty Rubber Bands', 'pasta', 'Forty? What happened at thirty-nine?'], ['An Open Thermos', 'soup', 'That explains the puddle.'], ['Half a Drumstick', 'poultry', 'No judgment. Mine’s a whole one.']],
+    ['Pick a terrible pet.', ['A Rooster with Opinions', 'poultry', 'So, my brother-in-law.'], ['A Pig Named Kevin', 'pork', 'Kevin has better manners than table six.'], ['An Emotional Cactus', 'meatless', 'Don’t hug him. He’ll ask. Don’t.']],
+    ['You’re on the bowling team. What’s on your shirt?', ['Gutterball Gus', 'pork', 'Honest advertising. I like it.'], ['Duchess of Spares', 'poultry', 'Your Majesty. Shoes are two bits extra.'], ['Noodle Arm', 'pasta', 'Ain’t nobody scared of you, sugar.']],
+    ['Grab a hat. No, I won’t say why.', ['Ten-Gallon Hat', 'beef', 'On you? That’s twelve gallons, easy.'], ['Captain’s Hat', 'seafood', 'Aye aye. You still can’t park a boat out front.'], ['Fruit Bowl', 'meatless', 'That’s off the counter. Put it back.']],
+    ['It’s raining sideways. What’s your move?', ['Dance in It', 'pasta', 'You’re mopping that up, twinkle toes.'], ['Sigh at a Window', 'soup', 'Very dramatic. Somebody get the violin.'], ['Roll in the Mud', 'pork', 'I just did these floors, hon.']],
+    ['Pick a neighbor to be stuck in an elevator with.', ['The One Who Yodels', 'soup', 'Great acoustics in there. Lucky you.'], ['The One with the Tomatoes', 'meatless', 'You’re leaving with nine tomatoes. Minimum.'], ['The One with the Lasso', 'beef', 'Well, you won’t get bored.']]
+  ],
+  time: [
+    ['Here’s a nickel for the jukebox. What’ll it be?', ['The Fast One', 'quick', 'Easy, tiger. The pie case rattles.'], ['The Sad Slow One', 'slow', 'Who hurt you? Never mind, I’m on the clock.'], ['Whatever’s Stuck in There', 'mid', 'Polka it is. Been polka since March.']],
+    ['Phone’s ringing. What do you do?', ['Get It on Ring One', 'quick', 'Eager. We’ll break you of that.'], ['Let It Ring', 'slow', 'My kinda people. I haven’t picked up since 1953.'], ['“Joe’s Laundry”', 'mid', 'Smooth. Now Joe’s got my mother on the line.']],
+    ['Pick your shoes.', ['Roller Skates', 'quick', 'Not on my floor. Okay, once.'], ['House Slippers', 'slow', 'In public? I’ve never respected anyone more.'], ['Sensible Loafers', 'mid', 'Look out, everybody. We got a wild one.']],
+    ['How do you leave a party?', ['Out the Window', 'quick', 'There’s a door, hon. But I admire the form.'], ['One Long Goodbye', 'slow', 'Forty minutes with your coat on. I know your type.'], ['With the Leftovers', 'mid', 'That wasn’t your casserole dish, was it.']],
+    ['Place your bet. What are we racing?', ['Greyhounds', 'quick', 'Classic. They left without you.'], ['Snails', 'slow', 'Last week’s race is still going.'], ['Grandmas', 'mid', 'Smart. Ethel’s got elbows.']],
+    ['You’re late. What’s your excuse?', ['I’m Never Late', 'quick', 'Well, la-di-da. Look who owns a watch.'], ['What Day Is It?', 'slow', 'Tuesday, sweetheart. Probably.'], ['There Was a Goose', 'mid', 'Say no more. I know that goose.']],
+    ['How long till somebody at your table gets cranky?', ['Too Late', 'quick', 'I can hear it from here. Moving.'], ['We’ve Got an Hour', 'mid', 'Cute. I’ll hide the breadsticks.'], ['We’re All Saints', 'slow', 'Sure you are. And I’m Miss America.']],
+    ['Cheap superpowers only. Budget’s tight.', ['Finding Parking', 'quick', 'Marry me.'], ['Napping Anywhere', 'slow', 'That’s not a power, that’s my husband.'], ['Folding a Fitted Sheet', 'mid', 'Now you’re just lying to me.']],
+    ['Pick a way to cross the street.', ['Cannon', 'quick', 'Wear a helmet. And clean socks.'], ['Behind a Marching Band', 'slow', 'Hope you like tubas, hon.'], ['Confidently', 'mid', 'That’s what the last guy said.']]
+  ],
+  taste: [
+    ['Rough day or good day, hon?', ['Rough Day', 'comfort', 'C’mere. Not that close. Okay, sit.'], ['Good Day', 'sweet', 'Well, don’t rub it in. Some of us work here.'], ['Don’t Ask', 'cheesy', 'Say no more. That’s a cheese situation.']],
+    ['Midnight. You make a bad decision. Which one?', ['Cut Your Own Bangs', 'spicy', 'Oh, honey. Hats are half off at Woolworth’s.'], ['Write a Love Poem', 'cheesy', 'You rhymed “heart” with “cart,” didn’t you.'], ['Join a Jug Band', 'smoky', 'Every family’s got one. Congratulations, it’s you.']],
+    ['There’s a box on your porch and it’s humming.', ['Fireworks', 'spicy', 'Open it over there. Farther. Farther.'], ['A Secret Admirer', 'sweet', 'In this town? It’s Harold. It’s always Harold.'], ['A Smaller Box', 'hands', 'And inside that one? Exactly. Don’t start.']],
+    ['Free vacation. Where to?', ['Someplace Foreign', 'travel', 'Send a postcard. The last fella sent a bill.'], ['My Own Couch', 'comfort', 'Lovely this time of year. Watch the crumbs.'], ['Inside a Volcano', 'spicy', 'Pack light, sugar. Real light.']],
+    ['You get one neon sign. What’s it say?', ['Open Late', 'hands', 'So does the hospital, hon.'], ['Danger', 'spicy', 'You? You waited for the crosswalk.'], ['Hey, Sugar', 'sweet', 'Buy me a milkshake first.']],
+    ['Picture show’s starting. Which one?', ['The Weepy One', 'cheesy', 'Take the napkins. Take all the napkins.'], ['The Western', 'smoky', 'Spoiler: the horse is the only one who can act.'], ['The One with Subtitles', 'travel', 'Ooh, fancy. Pinkies up, everybody.']],
+    ['Somebody hands you five bucks. It’s gone by noon. On what?', ['A Used Accordion', 'travel', 'Your neighbors are filing a petition.'], ['Candy. All Candy.', 'sweet', 'Your dentist drives a nice car, huh?'], ['A Very Small Cow', 'creamy', 'For five bucks? That’s a dog, hon.']],
+    ['Pick a blanket.', ['Grandma’s Quilt', 'comfort', 'Smells like mothballs and unconditional love.'], ['Stolen Picnic Blanket', 'hands', 'The ants came with it. No refunds.'], ['Itchy Camp Wool', 'smoky', 'Comes with a free rash. You camper types.']],
+    ['Show me your best dance move.', ['The Slow Sway', 'creamy', 'Is it over? Did it start?'], ['The Fire Drill', 'spicy', 'Somebody help them. Oh, that’s the move?'], ['The Grocery Bagger', 'hands', 'Eggs on top, showoff.']],
+    ['What’s your opera name?', ['Fettuccina', 'creamy', 'It ain’t over till you sing. Please don’t.'], ['Baron von Fromage', 'cheesy', 'Your cape’s in the soup, Baron.'], ['Big Smokey Joe', 'smoky', 'I don’t think that’s opera, but I’d buy a ticket.']]
+  ]
+};
+const DOTSAY = {
+  hello: ['Name’s Dot. Sit anywhere. Not there.', 'Name’s Dot. I’ll do the thinking. You just sit there and look pretty.', 'Name’s Dot. Menus are for people with plans.', 'Name’s Dot. Been here since ’52. The coffee’s been here longer.', 'Name’s Dot. You look like a person who’s been staring into a fridge.', 'Name’s Dot. Put your brain in the coat check, hon.'],
+  yell: ['One of those, and step on it! They’re wilting out here!', 'Table four can’t make decisions, so I made one!', 'Order in! And Frank, wash your hands this time!', 'Fire one up, Frank! They’ve got the hungry eyes!', 'One dinner! And hold the attitude, that’s my job!', 'Frank! Put down the crossword! We got a live one!'],
+  serve: ['Here ya go, hon. Act surprised, the cook’s sensitive.', 'Ta-da. Tips are appreciated. Compliments don’t pay rent.', 'One dinner. I only sneezed near it.', 'Careful, plate’s hot. So am I, but nobody warns ’em.', 'Look at that. And you didn’t have to use your brain once.', 'Eat up. You’ll need your strength for the dishes.', 'Science? No, sugar. Thirty years and a good pair of shoes.'],
+  back: ['Send it back? It just got here. It had dreams.', 'Fine. I’ll tell the cook. He’s already crying.', 'Ooh, we got a restaurant critic.', 'I’ve had shorter marriages, hon.', 'Now you’re just making me walk for exercise.', 'The cook wants to know if you want to come back here and do it yourself. You do. That’s how this works.', 'My feet have filed a complaint.', 'I’m calling your mother.'],
+  miss: ['long story', 'don’t ask', 'on the house', 'Frank’s idea', 'doctor’s orders', 'for legal reasons', 'no refunds', 'extra pickle', 'it’s complicated', 'I panicked', 'the voices said so', 'close enough', 'I flipped a coin', 'who’s counting', 'you’ll thank me', 'take it up with Frank'],
+  why: [ // A is one of the answers, D is the dinner
+    'You said “A.” I heard “D.” The jukebox is loud.', 'Anybody who says “A” needs D. That’s just medicine.', '“A” means D in diner talk. Look it up. Don’t look it up.', 'I took “A,” carried the two, and got D. Don’t check my math.', 'My cousin said “A” once. We gave him D and he never spoke again. Happy, though.', 'The minute you said “A,” I yelled D. Frank dropped a pan.', 'You strike me as a D person. “A” gave it away.', 'I wrote down “A,” spilled coffee on it, and now it says D.', 'There are two kinds of people. The kind who say “A” get D.', '“A,” huh? Last person who said that proposed to the D.', 'I asked the pie what goes with “A.” The pie said D.', 'It was D or a lecture about “A.” You’re welcome.', 'My horoscope said beware of “A” and serve D.', 'You had me at “A.” You’re stuck with me at D.', 'Thirty years in this apron and “A” has always meant D. Since just now.', 'D. Because of “A.” I don’t make the rules. Well, I made that one.']
+};
+const DOTPIC = up => `<svg viewBox="0 0 200 210" aria-hidden="true"><ellipse cx="100" cy="66" rx="50" ry="60" fill="#8f3318"/><circle cx="56" cy="110" r="15" fill="#8f3318"/><circle cx="144" cy="110" r="15" fill="#8f3318"/><path d="M58 40q42-22 84 0M53 58q47-24 94 0" stroke="#b5502c" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path d="M26 210q2-50 52-58h44q50 8 52 58z" fill="#14776f"/><path d="M87 124h26v32q-13 12-26 0z" fill="#e7ae88"/><path d="M80 150l20 20 20-20 11 9-31 30-31-30z" fill="#fff"/><path d="M70 188h60v22H70z" fill="#fff"/><path d="M70 194h60" stroke="${R}" stroke-width="3"/>
+<ellipse cx="100" cy="94" rx="35" ry="41" fill="#f7cfae"/><path d="M63 92q0-42 37-42t37 42q-12-24-34-26-24 0-40 26z" fill="#8f3318"/><path d="M64 34l7-22q29-13 58 0l7 22q-36-15-72 0z" fill="#fff" stroke="${K}" stroke-width="1.6"/><path d="M66 28q34-14 68 0" stroke="${R}" stroke-width="5" fill="none"/><path d="M134 50l24 32" stroke="${M}" stroke-width="7"/><path d="M158 82l5 7" stroke="${K}" stroke-width="4" stroke-linecap="round"/>
+<circle cx="75" cy="112" r="7" fill="#f09a8c" opacity=".7"/><circle cx="125" cy="112" r="7" fill="#f09a8c" opacity=".7"/><circle cx="64" cy="117" r="5" fill="${M}"/><circle cx="136" cy="117" r="5" fill="${M}"/>
+<g class="brow"><path d="M108 74q12-9 23-2" stroke="#6b2411" stroke-width="4" fill="none" stroke-linecap="round"/></g><path d="M70 78q11-6 22 0" stroke="#6b2411" stroke-width="4" fill="none" stroke-linecap="round"/>
+<g class="eyes"><circle cx="82" cy="94.5" r="5.2" fill="${K}"/><circle cx="118" cy="94.5" r="5.2" fill="${K}"/><path d="M75 90h14M111 90h14" stroke="#e3a37c" stroke-width="4.4"/></g><g fill="#fff" fill-opacity=".28" stroke="${R}" stroke-width="3.6" stroke-linejoin="round"><path d="M64 82q16 0 30 5 1 18-13 18T64 82z"/><path d="M136 82q-16 0-30 5-1 18 13 18t17-23z"/><path d="M94 90q6-4 12 0" fill="none"/></g>
+<path d="M99 101q5 6-1 8" stroke="#d58f69" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M87 118q8-4 13-1 7-4 15-4-5 13-15 13-8 0-13-8z" fill="${R}"/><circle class="gum" cx="103" cy="122" r="15" fill="#f4a3b5" stroke="#e07f97" stroke-width="1.6"/>
+<rect x="126" y="170" width="36" height="17" rx="4" fill="#fff" stroke="${R}" stroke-width="2"/><text x="144" y="183" text-anchor="middle" font-size="12" font-weight="700" font-family="Besley,Georgia,serif" fill="${R}">DOT</text>
+${up ? `<path d="M46 210q-10-20-6-42" stroke="#f7cfae" stroke-width="17" stroke-linecap="round" fill="none"/><ellipse cx="42" cy="160" rx="40" ry="6" fill="${K}"/><path d="M10 156q2-36 32-36t32 36z" fill="#dfe9ea"/><path d="M18 150q2-20 16-24" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="42" cy="116" r="5" fill="${M}"/>` : `<g transform="rotate(-8 50 180)"><rect x="30" y="156" width="40" height="50" rx="3" fill="#fff" stroke="${K}" stroke-width="1.6"/><path d="M30 156h40v9H30z" fill="${R}"/><path d="M37 175h26M37 184h26M37 193h16" stroke="#9cc9c3" stroke-width="2.6"/></g><circle cx="68" cy="198" r="11" fill="#f7cfae"/>`}</svg>`;
+let dot = null, dotSeen = [], dotUsed = new Set(); try { const v = JSON.parse(localStorage.getItem('rb-dot') || '[]'); if (Array.isArray(v)) dotSeen = v.map(String); } catch {} // dinners she served lately, newest last
+const any = L => L[Math.random() * L.length | 0], dotHas = (r, t) => DOTHAS[t][1](r);
+const dotFresh = (key, L) => { const f = L.filter((_, i) => !dotUsed.has(key + i)), x = f.length ? any(f) : any(L); if (!f.length) L.forEach((_, i) => dotUsed.delete(key + i)); dotUsed.add(key + L.indexOf(x)); return x; }; // no repeats until she runs out
+function dotStart() {
+  const pool = mix(meals().filter(r => isDinner(r) && !r.tags.includes('holiday'))); if (pool.length < 2) return toast('Save a few dinner recipes first.');
+  dot = {pool, order: mix(Object.keys(DOTASK)), picks: [], sent: 0, say: dotFresh('hello', DOTSAY.hello)}; dotAsk();
 }
-function supTurn(i) {
-  const {r} = sup.cards[i], b = document.querySelector(`.sc[data-i="${i}"]`), p = r.photos[0] && pid(r.photos[0]);
-  b.querySelector('.fr').innerHTML = `<span class="pic star8" style="--t:${tint(r.folder)}">${p ? `<img alt="" src="${esc(p)}">` : art(r)}</span><span class="ft"><span>${esc(r.title)}</span></span>`;
-  b.classList.add('up'); b.dataset.act = 'supopen'; b.setAttribute('aria-label', 'See ' + r.title);
+function dotFrame(body, foot, up) {
+  const was = $('box').open && !!$('dotsay'); box(`<button class="dotx" data-act="close" aria-label="Close">×</button><h2>I Don’t Wanna Think</h2><div class="dotrow"><div class="dotpic star8 ${up ? 'up' : ''}">${DOTPIC(up)}</div><div class="dotsay" id="dotsay" tabindex="-1">${dot.bubble}</div></div>${body}${foot ? `<div class="foot" id="dotfoot">${foot}</div>` : ''}`);
+  $('box').scrollTop = 0; $('dotsay').focus({preventScroll: true}); return was;
 }
-function supPick(i) {
-  if (!sup || sup.won >= 0) return; sup.won = i; const now = sup, {r} = sup.cards[i]; supTurn(i); document.querySelector('.deal').classList.add('done'); document.querySelector(`.sc[data-i="${i}"]`).classList.add('win');
-  $('supsay').textContent = 'The card has spoken. Changed your mind? Tap any other one.';
-  $('won').innerHTML = `<b>Tonight’s Dinner</b><span class="name">${esc(r.title)}</span><span class="soft">${esc([r.time, madeOf(r, sizeOf(r))].filter(Boolean).join(' · '))}</span>`;
-  $('supfoot').insertAdjacentHTML('afterbegin', `<button class="go" data-act="supopen" data-i="${i}">See Recipe</button>`); $('box').scrollTo({top: 9999, behavior: 'smooth'}); // on a small phone the answer is below the cards
-  setTimeout(() => { if (sup === now && $('box').open && document.querySelector('.deal')) sup.cards.forEach((_, j) => { if (j !== i) supTurn(j); }); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1100);
+function dotAsk() {
+  const n = dot.picks.length, q = dotFresh(dot.order[n], DOTASK[dot.order[n]]); dot.ans = mix(q.slice(1));
+  dot.bubble = `<p>${esc(dot.say)}</p><p class="q">${esc(q[0])}</p>`;
+  dotFrame(`<p class="dotn">Question ${n + 1} of 3</p><ul class="dota">${dot.ans.map((a, i) => `<li><button data-act="dotpick" data-i="${i}">${esc(a[0])}</button></li>`).join('')}</ul>`);
 }
+function dotPick(i) {
+  const [name, trait, say] = dot.ans[i]; dot.picks.push({name, trait}); dot.say = say; if (dot.picks.length < 3) return dotAsk();
+  dot.bubble = `<p>${esc(say)}</p><p class="q">${esc(dotFresh('yell', DOTSAY.yell))}</p>`;
+  dotFrame('<div class="bellw"><button class="bell" data-act="dotserve"><svg viewBox="0 0 120 80" aria-hidden="true"><path d="M20 60q0-42 40-42t40 42z" fill="#f2bb35"/><path d="M32 52q2-20 18-26" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/><rect x="55" y="8" width="10" height="11" rx="3" fill="#2a1512"/><rect x="10" y="60" width="100" height="11" rx="5" fill="#c4161c"/></svg>Ring the Bell</button></div>');
+}
+function dotServe() {
+  const old = new Set(dotSeen.slice(-Math.floor(dot.pool.length * .6))), r = any(dot.pool.filter(x => !old.has(x.id))), p = r.photos[0] && pid(r.photos[0]); // every dinner has the same chance, except the ones served lately
+  dotSeen = [...dotSeen.filter(x => x !== r.id), r.id].slice(-300); try { localStorage.setItem('rb-dot', JSON.stringify(dotSeen)); } catch {}
+  const say = dot.sent ? DOTSAY.back[Math.min(dot.sent, DOTSAY.back.length) - 1] : dotFresh('serve', DOTSAY.serve), miss = mix(DOTSAY.miss), said = any(dot.picks).name.replace(/\.$/, '').replace(/[“”]/g, ''), dish = r.title.replace(/ \([^)]*\)$/, '');
+  dot.r = r; dot.bubble = `<p>${esc(say)}</p><p class="q">${esc(dotFresh('why', DOTSAY.why).replace(/“A([.,]?)”/, (_, c) => `“${said}${c}”`).replace(/\bD\b(?!’)/, () => dish))}</p>`;
+  dotFrame(`<div class="check"><div class="ckh"><b>Guest Check</b><span>Server: Dot</span></div><ul>${dot.picks.map(x => { const ok = dotHas(r, x.trait); return `<li><span>${esc(x.name)}</span><i></i><span class="${ok ? '' : 'no'}">${esc(ok ? DOTHAS[x.trait][0] : miss.pop())}</span></li>`; }).join('')}</ul><div class="ckd"><div class="pic star8" style="--t:${tint(r.folder)}">${p ? `<img alt="" src="${esc(p)}">` : art(r)}</div><div><small>Tonight’s Dinner</small><span class="name">${esc(r.title)}</span><small class="soft">${esc([r.time, madeOf(r, sizeOf(r))].filter(Boolean).join(' · '))}</small></div></div></div>`,
+    `<button class="go" data-act="dotopen">See Recipe</button><button data-act="dotback">Send It Back</button><button data-act="surprise">New Order</button>`, true);
+}
+const dotBack = () => { dot.sent++; dotServe(); };
 
 // ---------- what can I make ----------
 const BASIC = /^(?:(?:sea|kosher|table|fine|coarse|black|white|ground|fresh|freshly|cracked|and|or|to|taste|a|pinch|of|extra|virgin|light|olive|vegetable|canola|cooking|neutral|avocado|oil|spray|nonstick|salt|pepper|water|hot|warm|cold|ice|boiling)\s*)+$/;
@@ -733,7 +806,7 @@ const copy = (t, m) => navigator.clipboard.writeText(t).then(() => toast(m), () 
 const A = {
   new: () => openEdit(null), totips: () => { location.hash = 'tips'; }, newtip: () => { openEdit(null); $('eh').textContent = 'Send a Tip'; $('e-folder').value = TIP; $('e-notes').focus(); $('e-title').focus(); }, add: () => { location.hash = 'add'; if (S.view === 'import') setSrc(''); }, from: b => { location.hash = 'add-' + b.dataset.s; }, 'import-oe': () => { setApp('oe'); location.hash = 'add-app'; }, 'import-notes': () => { setApp('notes'); location.hash = 'add-app'; },
   cat: b => { S.quick = []; S.folder = b.dataset.f; S.tag = S.q = $('q').value = ''; location.hash = 'recipes'; },
-  surprise: deal, suppick: b => supPick(+b.dataset.i), supopen: b => { const {r} = sup.cards[+b.dataset.i]; $('box').close(); location.hash = 'recipe-' + r.id; },
+  surprise: dotStart, dotpick: b => dotPick(+b.dataset.i), dotserve: dotServe, dotback: dotBack, dotopen: () => { const {r} = dot; $('box').close(); location.hash = 'recipe-' + r.id; },
   snap: () => $('fridge').click(), unhave: b => setHave(S.have.filter((_, i) => i !== +b.dataset.i)), nohave: () => { const o = S.have; setHave([]); toast('Cleared', 'Undo', () => setHave(o)); }, kinds: b => { S.allKinds = b.dataset.s === 'all'; S.more = 0; render(); }, morem: () => { S.more = (S.more || 0) + 12; render(); }, think,
   keep: async b => {
     const r = S.ideas[+b.dataset.i], id = uid(), by = myName();
@@ -916,6 +989,7 @@ function route() {
   else { const add = /^(?:add|import)(?:-(\w+))?$/.exec(h); S.view = add ? 'import' : ['recipes', 'planner', 'groceries', 'ideas', 'tips'].includes(h) ? h : 'home'; S.rid = ''; S.pid = ''; if (add) setSrc(add[1]); if (S.view === 'home') S.q = $('q').value = ''; } S.routed = true;
   show(S.view); render(); scrollTo(0, S.view === 'recipes' && was === 'recipe' ? listY : 0);
 }
+$('supface').innerHTML = DOTPIC().replace('0 0 200 210', '46 0 108 142');
 addEventListener('hashchange', route);
 const onScroll = () => document.documentElement.classList.toggle('scrolled', scrollY > 16); addEventListener('scroll', onScroll, {passive: true}); onScroll();
 function start(d = {}) {
