@@ -97,6 +97,45 @@ async function shrink(blob, max = 1600) {
 }
 async function upload(blob) { if (!assets) throw {code: 'noassets'}; return (await assets.upload(blob)).id; }
 
+const picBlob = async p => { try { const r = await fetch(pid(p)); if (r.ok) return await r.blob(); } catch {} const im = new Image(); im.src = pid(p); await im.decode(); const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); return new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(Error('photo')), 'image/jpeg', .92)); };
+// Opens the crop window over whatever is showing. Gives back the cropped picture, the same picture if nothing was cut, or null for Cancel.
+async function cropPhoto(file, go = 'Save photo') {
+  const url = URL.createObjectURL(file), im = new Image(); im.alt = 'Photo to crop'; im.src = url;
+  try { await im.decode(); } catch { URL.revokeObjectURL(url); return file; } // the save step says it couldn't open it
+  const W = im.naturalWidth, H = im.naturalHeight, d = document.createElement('dialog'), min = .08; let b = {x: 0, y: 0, w: 1, h: 1}, shape = 0, out = null, grab = null;
+  d.className = 'crop'; d.setAttribute('aria-label', 'Crop photo');
+  d.innerHTML = `<h2>Crop Photo</h2><p class="soft" style="margin-top:6px">Drag the corners to crop. Drag the middle to move.</p><div class="cstage"><div class="cpic"><div class="cshade"><i></i></div><div class="cbox" tabindex="0" role="group" aria-label="Crop area. Arrow keys move it, and Shift with arrow keys resizes it.">${['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(h => `<b data-h="${h}"></b>`).join('')}</div></div></div>
+  <div class="row"><div class="seg" role="group" aria-label="Shape">${[['Any shape', 0], ['Square', 1], ['Wide', 4 / 3]].map(([t, v], i) => `<button type="button" data-v="${v}" aria-pressed="${!i}">${t}</button>`).join('')}</div></div><div class="foot"><button type="button" class="go">${esc(go)}</button><button type="button" class="no">Cancel</button></div>`;
+  const pic = d.querySelector('.cpic'), bx = d.querySelector('.cbox'), hole = d.querySelector('.cshade i'), clamp = (v, a, z) => Math.max(a, Math.min(z, v)); pic.prepend(im);
+  const draw = () => { for (const e of [bx, hole]) Object.assign(e.style, {left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.w * 100 + '%', height: b.h * 100 + '%'}); bx.classList.toggle('lock', !!shape); };
+  const ratio = () => shape * H / W; // width over height, measured in parts of the picture
+  function size(o, h, dx, dy) { // o is the box when the drag began, h the corner or side being pulled
+    const l = h.includes('w'), t = h.includes('n'), sx = /[we]/.test(h), sy = /[ns]/.test(h), maxW = l ? o.x + o.w : 1 - o.x, maxH = t ? o.y + o.h : 1 - o.y; let w = o.w, k = o.h;
+    if (sx) w = clamp(o.w + (l ? -dx : dx), min, maxW); if (sy) k = clamp(o.h + (t ? -dy : dy), min, maxH);
+    if (shape) { const R = ratio(); w = clamp(Math.max(w, k * R), Math.min(min * Math.max(1, R), maxW), Math.min(maxW, maxH * R)); k = w / R; }
+    b = {x: l ? o.x + o.w - w : o.x, y: t ? o.y + o.h - k : o.y, w, h: k}; draw();
+  }
+  const move = (o, dx, dy) => { b = {...o, x: clamp(o.x + dx, 0, 1 - o.w), y: clamp(o.y + dy, 0, 1 - o.h)}; draw(); };
+  bx.onpointerdown = e => { if (grab || e.button) return; e.preventDefault(); bx.focus({preventScroll: true}); bx.setPointerCapture(e.pointerId); const r = pic.getBoundingClientRect(); grab = {id: e.pointerId, h: e.target.dataset.h, x: e.clientX, y: e.clientY, w: r.width, k: r.height, o: {...b}}; };
+  bx.onpointermove = e => { if (e.pointerId !== grab?.id) return; const dx = (e.clientX - grab.x) / grab.w, dy = (e.clientY - grab.y) / grab.k; grab.h ? size(grab.o, grab.h, dx, dy) : move(grab.o, dx, dy); };
+  bx.onpointerup = bx.onpointercancel = e => { if (e.pointerId === grab?.id) grab = null; };
+  bx.onkeydown = e => { const a = {ArrowLeft: [-.02, 0], ArrowRight: [.02, 0], ArrowUp: [0, -.02], ArrowDown: [0, .02]}[e.key]; if (!a) return; e.preventDefault(); e.shiftKey ? size({...b}, shape ? 'se' : a[0] ? 'e' : 's', ...a) : move({...b}, ...a); };
+  d.querySelector('.seg').onclick = e => {
+    const t = e.target.closest('button'); if (!t) return; shape = +t.dataset.v; for (const x of t.parentNode.children) x.setAttribute('aria-pressed', x === t);
+    if (shape) { const R = ratio(), w = Math.min(1, R), h = w / R, cx = b.x + b.w / 2, cy = b.y + b.h / 2; b = {x: clamp(cx - w / 2, 0, 1 - w), y: clamp(cy - h / 2, 0, 1 - h), w, h}; } else b = {x: 0, y: 0, w: 1, h: 1}; draw();
+  };
+  d.querySelector('.go').onclick = async () => {
+    if (b.w > .995 && b.h > .995) { out = file; return d.close(); }
+    const k = Math.min(1, 2400 / Math.max(b.w * W, b.h * H)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(b.w * W * k)); c.height = Math.max(1, Math.round(b.h * H * k));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, b.x * W, b.y * H, b.w * W, b.h * H, 0, 0, c.width, c.height);
+    out = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .92)); if (!out) return toast('That didn’t work. Try again.'); d.close();
+  };
+  d.querySelector('.no').onclick = () => d.close();
+  document.body.append(d); draw(); d.showModal(); d.querySelector('.go').focus();
+  return new Promise(ok => { d.onclose = () => { d.remove(); URL.revokeObjectURL(url); ok(out); }; });
+}
+const picked = async e => { const L = [...e.target.files]; e.target.value = ''; if (L.length !== 1) return L; const f = await cropPhoto(L[0]); return f ? [f] : []; }; // one photo opens the crop window, several go straight in
+
 const CAM = '<svg viewBox="0 0 28 24" width="28" height="24" aria-hidden="true"><path d="M9 4l2-3h6l2 3h5q3 0 3 3v13q0 3-3 3H4q-3 0-3-3V7q0-3 3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="14" cy="13" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 // Photo changes save right away. Old pictures are kept in storage so Undo can bring them back.
 function photoSaid(id, text, undo) { // the message sits inside Edit Photos while it's open, because an open window blocks taps on the pop-up
@@ -111,9 +150,9 @@ async function addPhotos(id, files) {
   if (!files.length || !byId(id) || S.shooting) return; S.pmsg = null; photoBusy(id, 'add'); const got = await savePhotos(id, files), ok = got.length && await setPhotos(id, L => [...L, ...got]); photoBusy(id, '');
   if (ok) photoSaid(id, got.length > 1 ? 'Photos added' : 'Photo added', () => setPhotos(id, L => L.filter(p => !got.includes(p))));
 }
-async function swapPhoto(id, old, file) {
+async function swapPhoto(id, old, file, said = 'Photo replaced') {
   if (!file || !byId(id) || S.shooting) return; S.pmsg = null; photoBusy(id, old); const [neu] = await savePhotos(id, [file]), sw = (x, y) => setPhotos(id, L => L.map(p => p === x ? y : p)), ok = neu && await sw(old, neu); photoBusy(id, '');
-  if (ok) photoSaid(id, 'Photo replaced', () => sw(neu, old));
+  if (ok) photoSaid(id, said, () => sw(neu, old));
 }
 async function dropPhoto(id, p) {
   const at = byId(id)?.photos.indexOf(p); if (!(at >= 0) || S.shooting) return; S.pmsg = null;
@@ -121,7 +160,7 @@ async function dropPhoto(id, p) {
 }
 function photoBox(id) {
   const r = byId(id); if (!r) return; S.pbox = id; const n = r.photos.length, dis = S.shooting ? 'disabled' : '', y = $('box').scrollTop;
-  box(`<h2>Edit Photos</h2><p class="soft" style="margin-top:8px">${esc(r.title)}</p>${n ? `<ul class="pics">${r.photos.map((p, i) => `<li><img alt="Photo ${i + 1} of ${n}" src="${esc(pid(p))}"><div class="row"><button data-act="swapphoto" data-p="${esc(p)}" aria-label="Replace photo ${i + 1}" ${dis}>${S.shooting && S.swapping === p ? 'Saving…' : 'Replace'}</button><button class="txt" data-act="dropphoto" data-p="${esc(p)}" aria-label="Delete photo ${i + 1}" ${dis}>Delete</button></div></li>`).join('')}</ul>` : '<p style="padding:24px 0">This recipe has no photos.</p>'}
+  box(`<h2>Edit Photos</h2><p class="soft" style="margin-top:8px">${esc(r.title)}</p>${n ? `<ul class="pics">${r.photos.map((p, i) => `<li><img alt="Photo ${i + 1} of ${n}" src="${esc(pid(p))}"><div class="row"><button data-act="swapphoto" data-p="${esc(p)}" aria-label="Replace photo ${i + 1}" ${dis}>${S.shooting && S.swapping === p ? 'Saving…' : 'Replace'}</button><button data-act="cropphoto" data-p="${esc(p)}" aria-label="Crop photo ${i + 1}" ${dis}>Crop</button><button class="txt" data-act="dropphoto" data-p="${esc(p)}" aria-label="Delete photo ${i + 1}" ${dis}>Delete</button></div></li>`).join('')}</ul>` : '<p style="padding:24px 0">This recipe has no photos.</p>'}
   <div class="foot"><div role="status" class="pmsg" ${S.pmsg ? '' : 'hidden'}>${S.pmsg ? `<span>${esc(S.pmsg.text)}</span><button class="txt" data-act="undophoto">Undo</button>` : ''}</div><button class="go" data-act="addphotos" ${dis}>${S.shooting && S.swapping === 'add' ? 'Saving…' : 'Add photos'}</button><button data-act="close">Done</button></div>`);
   $('box').scrollTop = y;
 }
@@ -169,7 +208,11 @@ try { const v = JSON.parse(localStorage.getItem('rb-sizes') || '{}'); if (+v.cro
 function setSize(r, k) { const p = r.id === S.rid && mealNow(); if (p) { S.k = k; put('plan', {...p, k}); return; } S.size[r.id] = k; if (sizeOf({...r, id: ''}) === k) delete S.size[r.id]; if (r.id === S.rid) S.k = k; keepSizes(); }
 function bump(r, d, k = sizeOf(r)) { const n = baseN(r), st = stepOf(r), at = n * k / st; setSize(r, Math.max(st, (d > 0 ? Math.floor(at + 1.001) : Math.ceil(at - 1.001)) * st) / n); }
 const madeOf = (r, k = 1) => { const n = baseN(r), p = r.est ? 'about ' : ''; return !n ? '' : k === 1 && !forPeople(r) ? (r.est ? 'About ' : 'Makes ') + r.servings : forPeople(r) ? `Serves ${p}${k === 1 && !/^\d+$/.test(r.servings) ? r.servings.replace(/^serves\s*|\s*servings?$/gi, '') : C.fmt(n * k)}` : `${r.est ? 'About' : 'Makes'} ${C.fmt(n * k)} ${unitOf(r)}`; };
-const stepHtml = s => esc(s).replace(/(?<![\d\/.–-])(\d+)(?:\s*(?:-|–|to)\s*(\d+))?[\s-]*(minutes?|mins?|hours?|hrs?|seconds?|secs?)\b/gi, (m, a, b, u) => `<button type="button" class="tm" data-act="timer" data-s="${(b || a) * (/^h/i.test(u) ? 3600 : /^s/i.test(u) ? 1 : 60)}" title="Start a timer">${m}</button>`);
+// Times in a step become timer buttons. A range, like 45 to 60 minutes, asks how long first.
+const QTY = '\\d+ \\d+/\\d+|\\d+ ?[½⅓⅔¼¾⅛]|\\d+/\\d+|[½⅓⅔¼¾⅛]|\\d+(?:\\.\\d+)?', UNIT = 'minutes?|mins?|hours?|hrs?|seconds?|secs?';
+const TIMES = new RegExp(`(?<![\\d/.–-]|\\d )(${QTY})(?:[\\s-]*(${UNIT})\\s*(?:-|–|to)\\s*(${QTY})|\\s*(?:-|–|to|or)\\s*(${QTY}))?[\\s-]*(${UNIT})\\b`, 'gi');
+const inSecs = (q, u) => Math.round(C.toNum(q) * (/^h/i.test(u) ? 3600 : /^s/i.test(u) ? 1 : 60));
+const stepHtml = s => esc(s).replace(TIMES, (m, a, ua, b1, b2, u) => { const lo = inSecs(a, ua || u), b = b1 || b2, hi = b ? inSecs(b, u) : lo; return !(lo > 0 && hi > 0) ? m : `<button type="button" class="tm" data-act="timer" data-s="${hi}" ${hi > lo ? `data-lo="${lo}" title="Choose a time and start a timer"` : 'title="Start a timer"'}>${m}</button>`; });
 // ---------- planned meals and what they still need ----------
 // A planned meal remembers what you have (have) and what you bought (got). Its groceries are worked out from the recipe, so size, day and edits always match.
 const weekStart = () => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return iso(d); };
@@ -229,7 +272,7 @@ function drawRecipe() {
   html(v, `<div class="row"><button data-act="back">Back</button><span class="grow"></span><button data-act="fav">${r.fav ? '★ Favorite' : '☆ Favorite'}</button><button data-act="editr">Suggest a change</button><button data-act="copyr">Copy</button></div>
   <h2 style="margin-top:22px">${esc(r.title)}</h2><p class="soft" style="margin-top:8px">${esc([r.folder, r.time, madeOf(r) || r.servings].filter(Boolean).join(' · '))}</p>
   ${fam.length > 1 ? `<nav class="fam" aria-label="Versions of this recipe">${fam.map(x => `<a href="#recipe-${esc(x.id)}" ${x === r ? 'aria-current="page"' : ''}>${esc(x.variant || x.title)}</a>`).join('')}</nav>` : ''}
-  ${r.photos.length ? `<div class="shotw"><div class="shots">${r.photos.map(p => `<img alt="Photo of ${esc(r.title)}" src="${esc(pid(p))}" data-act="zoom">`).join('')}</div>${assets ? `<button class="onpic" data-act="editphotos">${CAM}<span>Edit photos</span></button>` : ''}</div>` : assets ? `<button class="addpic" data-act="recphoto" ${S.shooting === r.id ? 'disabled' : ''}>${CAM}<span>${S.shooting === r.id ? 'Saving photo…' : 'Add a photo'}</span></button>` : ''}
+  ${r.photos.length ? `<div class="shotw"><div class="shots">${r.photos.map(p => `<img alt="Photo of ${esc(r.title)}" src="${esc(pid(p))}" data-act="zoom">`).join('')}</div><button class="onpic" data-act="sendphoto">${CAM}<span>Update photo</span></button></div>` : `<button class="addpic" data-act="sendphoto">${CAM}<span>Add a photo</span></button>`}
   <div class="row" style="margin-top:18px">${link && !r.ingredients.length && !r.steps.length ? `<a class="open" href="${esc(r.source)}">Open the recipe page</a>` : ''}${r.steps.length ? '<button class="go" data-act="cook">Start cooking</button>' : ''}<button data-act="planr">Add to planner</button>${r.ingredients.length && !p ? '<button data-act="shopr">Add to groceries</button>' : ''}</div>
   <div class="rec"><div class="${r.ingredients.length ? 'page' : ''}">${r.ingredients.length ? `<h3>Ingredients</h3>${n ? `<div class="serv"><div class="row"><button data-act="serve" data-n="-1" aria-label="Fewer servings" ${n * S.k <= stepOf(r) ? 'disabled' : ''}>−</button><input id="servn" inputmode="decimal" aria-label="Servings" value="${C.fmt(n * S.k)}"><button data-act="serve" data-n="1" aria-label="More servings">+</button><span class="grow">${esc(unitOf(r))}</span></div>${S.k !== 1 ? `<div class="row"><span class="grow">Resized from ${r.est ? 'about ' : ''}${C.fmt(n)}. Amounts written inside the steps stay as they were.</span><button class="txt" data-act="scale" data-k="1">Reset</button></div>` : r.est ? '<div>This is an estimate.</div>' : ''}</div>` : `<form class="serv" id="servask"><label class="f">How many does this serve?<span class="row" style="flex-wrap:nowrap;display:flex"><input id="servset" inputmode="numeric" placeholder="4" style="width:90px"><button>Set</button></span></label><span>Then you can resize the ingredients for any number of people.</span></form>`}${p ? mealNote(p) : ''}${ingHtml(r, S.k, 'i', p)}` : ''}</div>
   <div>${r.steps.length ? `<h3>Steps</h3><ol class="steps">${r.steps.map(s => isHead(s) ? `<li class="h">${esc(s)}</li>` : `<li>${stepHtml(s)}</li>`).join('')}</ol>` : ''}${r.notes ? `<h3>Notes</h3><div class="notes">${esc(r.notes)}</div>` : ''}${r.source ? `<p style="margin-top:16px;overflow-wrap:anywhere">From ${link ? `<a href="${esc(r.source)}" style="color:var(--hot)">${esc(r.source.replace(/^https:\/\/(www\.)?/, '').split('/')[0])}</a>` : esc(r.source)}</p>` : ''}${r.tags.length ? `<div class="chips" style="margin-top:16px">${r.tags.map(t => `<button data-act="gotag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</div></div>`);
@@ -399,7 +442,7 @@ function openEdit(r, back) {
 }
 const formVals = () => Object.fromEntries(['title', 'folder', 'servings', 'time', 'source', 'tags', 'ingredients', 'steps', 'notes', 'vof', 'variant'].map(k => [k, $('e-' + k).value]));
 const drawPhotos = () => { $('e-photos').innerHTML = S.edit.photos.map((p, i) => `<figure><img alt="" src="${esc(p.url || pid(p.id))}"><button type="button" data-act="rmphoto" data-i="${i}">Remove</button></figure>`).join(''); };
-$('e-file').onchange = async e => { for (const f of [...e.target.files]) try { const b = await shrink(f); S.edit.photos.push({blob: b, url: URL.createObjectURL(b)}); } catch { toast(`Couldn’t open ${f.name}. Try a JPEG or PNG.`); } e.target.value = ''; drawPhotos(); };
+$('e-file').onchange = async e => { const ed = S.edit; for (const f of await picked(e)) try { const b = await shrink(f); ed.photos.push({blob: b, url: URL.createObjectURL(b)}); } catch { toast(`Couldn’t open ${f.name}. Try a JPEG or PNG.`); } if (S.edit === ed) drawPhotos(); };
 function moreBox() {
   box(`<h2>Folders and backup</h2><ul class="pickl">${folders().map((f, i) => `<li class="row" style="flex-wrap:nowrap;padding:5px 0"><input id="fn${i}" value="${esc(f)}" aria-label="Folder name"><button style="width:auto;border:1.5px solid var(--line);border-radius:10px;padding:0 14px" data-act="refold" data-f="${esc(f)}" data-i="${i}">Rename</button><button style="width:auto;border:0;padding:0 8px;color:var(--hot)" data-act="unfold" data-f="${esc(f)}">Remove</button></li>`).join('')}</ul><form id="nf" class="row" style="flex-wrap:nowrap"><input id="nfname" placeholder="New folder name" aria-label="New folder name"><button>Add</button></form><p class="soft" style="margin-top:8px">Removing a folder keeps its recipes and moves them to Unsorted.</p><h3 style="margin-top:26px">Backup</h3><p style="margin:6px 0 12px">Save the recipes as a file you can import here again, or save a full copy that has the photos too.</p><div class="row">${dl ? '<button class="go" data-act="backup">Save a backup</button><button data-act="fullcopy">Save a full copy with photos</button>' : ''}<button data-act="close">Done</button></div>`);
   $('nf').onsubmit = e => { e.preventDefault(); const v = $('nfname').value.trim(); if (v && !folders().includes(v)) putMeta({folders: [...S.meta.folders, v]}); moreBox(); };
@@ -429,6 +472,16 @@ function drawTimers() {
 }
 const beep = () => { if (!actx) return; [0, .25, .5].forEach(o => { const s = actx.createOscillator(), g = actx.createGain(); s.frequency.value = 880; g.gain.value = .2; s.connect(g).connect(actx.destination); s.start(actx.currentTime + o); s.stop(actx.currentTime + o + .14); }); };
 function timer(sec) { try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {} T.push({id: uid(), end: Date.now() + sec * 1000}); try { tEl.hidePopover(); } catch {} drawTimers(); tick ||= setInterval(() => { let r = 0; for (const t of T) if (Date.now() >= t.end && (t.n = (t.n || 0) + 1) < 12 && t.n % 2) r = 1; if (r) beep(); drawTimers(); if (!T.length) { clearInterval(tick); tick = null; } }, 1000); }
+
+const spell = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return [h && `${h} hr`, m && `${m} min`, x && `${x} sec`].filter(Boolean).join(' '); };
+function askTime(lo, hi, said) { // starts at the short end, so nothing overcooks
+  const span = hi - lo, step = [15, 30, 60, 300, 900, 1800].find(s => span / s <= 20 && (s >= 60 || span < 180)) || 3600; let v = lo;
+  box(`<h2>Set a Timer</h2><p class="soft" style="margin-top:8px">The recipe says ${esc(said)}. How long would you like?</p><output class="tmv" id="tmv"></output>
+  <div class="tmr"><button type="button" id="tmless" aria-label="Less time">−</button><input type="range" id="tmr" min="0" max="${Math.ceil(span / step)}" value="0" aria-label="Timer length"><button type="button" id="tmmore" aria-label="More time">+</button></div><div class="tme"><span>${spell(lo)}</span><span>${spell(hi)}</span></div>
+  <div class="foot"><button class="go" id="tmgo">Start timer</button><button data-act="close">Cancel</button></div>`);
+  const r = $('tmr'), draw = () => { v = Math.min(hi, lo + r.value * step); $('tmv').textContent = spell(v); r.setAttribute('aria-valuetext', spell(v)); $('tmless').disabled = v <= lo; $('tmmore').disabled = v >= hi; };
+  r.oninput = draw; $('tmless').onclick = () => { r.value--; draw(); }; $('tmmore').onclick = () => { r.value++; draw(); }; $('tmgo').onclick = () => { $('box').close(); timer(v); }; draw(); $('tmgo').focus();
+}
 
 // ---------- importing ----------
 const lib = u => lib[u] ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => { delete lib[u]; no(Error('reader')); }; document.head.append(s); });
@@ -585,9 +638,11 @@ const A = {
   openplan: b => { S.rid = b.dataset.id; S.k = +b.dataset.k; S.pid = b.dataset.p; }, shopby: b => { S.shopBy = b.dataset.s; try { localStorage.setItem('rb-shopby', S.shopBy); } catch {} render(); },
   addmeal: b => pickMeal(b.dataset.d), unplan: b => { const p = S.plan.find(x => x.id === b.dataset.id); del('plan', p.id); toast('Removed, with its groceries', 'Undo', () => put('plan', p)); },
   wk: b => { const n = +b.dataset.n; S.wk = n ? S.wk + n : 0; render(); },
+  sendphoto: () => phOpen(S.rid), phpick: () => $('p-pick').click(), phrm: b => { PH.files.splice(+b.dataset.i, 1); phDraw(); }, phcrop: b => phCrop(+b.dataset.i), phmode: b => { PH.swap = b.dataset.p; phDraw(); },
   recphoto: () => { $('recfile').dataset.id = S.rid; $('recfile').click(); },
   editphotos: () => { S.pmsg = null; photoBox(S.rid); $('box').scrollTop = 0; }, addphotos: () => { $('recfile').dataset.id = S.pbox; $('recfile').click(); },
   swapphoto: b => { Object.assign($('swapfile').dataset, {id: S.pbox, p: b.dataset.p}); $('swapfile').click(); }, dropphoto: b => dropPhoto(S.pbox, b.dataset.p),
+  cropphoto: async b => { const id = S.pbox, p = b.dataset.p; let f; try { f = await picBlob(p); } catch { return toast('That photo couldn’t be opened. Try again.'); } const c = await cropPhoto(f); if (c && c !== f) swapPhoto(id, p, c, 'Photo cropped'); },
   undophoto: async () => { const m = S.pmsg, id = S.pbox; S.pmsg = null; await m?.undo(); if (S.pbox === id && $('box').open) photoBox(id); },
   planweek: planWeek, wpadd: wpAdd, wpall: () => { wpFill(); wpDraw(); $('box').scrollTop = 0; document.querySelector('[data-act=wpall]')?.focus(); }, wpnext: () => { S.wk = 1; render(); planWeek(); },
   wpswap: b => { const i = +b.dataset.i; if (!wpPick(i)) toast('No other dinners to suggest.'); wpDraw(); document.querySelector(`[data-act=wpswap][data-i="${i}"]`)?.focus(); },
@@ -604,11 +659,10 @@ const A = {
   backup: async () => { try { await dl.save({filename: `recipe-box-${iso(new Date())}.json`, data: new Blob([JSON.stringify({app: 'recipe-box', saved: new Date().toISOString(), recipes: S.recipes}, null, 1)], {type: 'application/json'})}); } catch (e) { toast('The backup wasn’t saved.'); } },
   fullcopy: async b => { // a ZIP with the recipes and every photo, named by its id
     const said = b.textContent, ids = [...new Set(S.recipes.flatMap(r => r.photos))]; let n = 0, lost = 0; b.disabled = true;
-    const get = async p => { try { const r = await fetch(pid(p)); if (r.ok) return await r.blob(); } catch {} const im = new Image(); im.src = pid(p); await im.decode(); const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); return new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(Error('photo')), 'image/jpeg', .92)); };
     try {
       await lib(CDN + 'jszip/3.10.1/jszip.min.js'); const z = new JSZip();
       z.file('recipes.json', JSON.stringify({app: 'recipe-box', saved: new Date().toISOString(), recipes: S.recipes}, null, 1));
-      const next = [...ids], work = async () => { for (let p; p = next.pop();) { try { z.file(`photos/${p}.jpg`, await get(p)); } catch { lost++; } b.textContent = `Gathering photos, ${++n} of ${ids.length}`; } };
+      const next = [...ids], work = async () => { for (let p; p = next.pop();) { try { z.file(`photos/${p}.jpg`, await picBlob(p)); } catch { lost++; } b.textContent = `Gathering photos, ${++n} of ${ids.length}`; } };
       await Promise.all([work(), work(), work(), work()]);
       await dl.save({filename: `recipe-box-full-${iso(new Date())}.zip`, data: await z.generateAsync({type: 'blob', compression: 'STORE'})});
       toast(lost ? `Saved, but ${lost} photo${lost > 1 ? 's' : ''} couldn’t be included.` : 'Full copy saved.');
@@ -618,7 +672,7 @@ const A = {
   ephoto: () => $('e-file').click(), rmphoto: b => { S.edit.photos.splice(+b.dataset.i, 1); drawPhotos(); },
   cook: () => { const r = byId(S.rid); ck = {r, i: 0, st: r.steps.filter(s => !isHead(s))}; if (!ck.st.length) return; drawCook(); $('cook').showModal(); drawTimers(); navigator.wakeLock?.request('screen').then(l => { lock = l; }, () => {}); },
   ckgo: b => { const i = ck.i + +b.dataset.n; if (i >= ck.st.length) return endCook(); ck.i = i; drawCook(); }, endcook: endCook,
-  timer: b => timer(+b.dataset.s), stoptimer: b => { T.splice(T.findIndex(t => t.id === b.dataset.id), 1); drawTimers(); },
+  timer: b => b.dataset.lo ? askTime(+b.dataset.lo, +b.dataset.s, b.textContent) : timer(+b.dataset.s), stoptimer: b => { T.splice(T.findIndex(t => t.id === b.dataset.id), 1); drawTimers(); },
   app: b => setApp(b.dataset.s), pick: () => $('m-pick').click(), rmmat: b => { OUT.files.splice(+b.dataset.i, 1); drawMat(); },
   readpaste: () => { const t = $('paste').value.trim(); if (!t) return toast('Paste a recipe first.'); if (addLink(t)) { $('paste').value = ''; return; } job('Pasted text', {text: t, pasted: true}); $('paste').value = ''; drawJobs(); pump(); },
   retry: b => { const j = S.jobs.find(x => x.id === b.dataset.id); j.state = 'wait'; j.err = ''; drawJobs(); pump(); }, clearjobs: () => { S.jobs = []; drawJobs(); },
@@ -649,10 +703,10 @@ $('tq').oninput = drawTips;
 $('homehave').onsubmit = e => { e.preventDefault(); const L = splitHave($('h-in').value); if (!L.length) return; $('h-in').value = ''; setHave(L); location.hash = 'ideas'; };
 $('ideaform').onsubmit = e => { e.preventDefault(); const L = splitHave($('i-in').value); $('i-in').value = ''; if (L.length) setHave([...S.have, ...L]); };
 $('fridge').onchange = e => { snap([...e.target.files]); e.target.value = ''; };
-$('recfile').onchange = e => { addPhotos(e.target.dataset.id, [...e.target.files]); e.target.value = ''; };
-$('swapfile').onchange = e => { const {id, p} = e.target.dataset; swapPhoto(id, p, e.target.files[0]); e.target.value = ''; };
+$('recfile').onchange = async e => { const {id} = e.target.dataset; addPhotos(id, await picked(e)); };
+$('swapfile').onchange = async e => { const {id, p} = e.target.dataset; swapPhoto(id, p, (await picked(e))[0]); };
 for (const ev of ['dragover', 'drop', 'dragleave']) document.addEventListener(ev, e => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); $('m-drop').classList.toggle('over', ev === 'dragover'); if (ev === 'drop') { const f = [...e.dataTransfer.files]; if ($('edit').open) return; if (S.view === 'ideas') return snap(f); if (S.view !== 'import' || !['photo', 'file'].includes(S.src)) { location.hash = 'add-file'; setTimeout(() => addFiles(f), 50); } else addFiles(f); } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('tagbar').hidden) { openTags(false); $('tagb').focus(); } if (ck && e.key === 'ArrowRight') A.ckgo({dataset: {n: 1}}); if (ck && e.key === 'ArrowLeft' && ck.i) A.ckgo({dataset: {n: -1}}); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('tagbar').hidden) { openTags(false); $('tagb').focus(); } if (ck && !$('box').open && e.key === 'ArrowRight') A.ckgo({dataset: {n: 1}}); if (ck && !$('box').open && e.key === 'ArrowLeft' && ck.i) A.ckgo({dataset: {n: -1}}); });
 $('edit').addEventListener('cancel', e => { const b = S.edit?.base, v = formVals(); if (b ? v.title !== b.title || v.ingredients !== b.ingredients.join('\n') || v.steps !== b.steps.join('\n') || v.notes !== b.notes : v.title || v.ingredients || v.steps) { e.preventDefault(); toast('Press Send to Ryan or Cancel to close this.'); } });
 
 // ---------- sending to Ryan (family copy only) ----------
@@ -695,6 +749,38 @@ $('eform').onsubmit = async e => { // a typed recipe, or a suggested change to o
   try { await Family.send({kind: o ? 'change' : 'new', id: ed.send ||= Family.newId(), recipeId: ed.id || '', title: r.title, from, message, recipe: r, keepPhotos, website: $('e-site').value}, add); $('edit').close(); S.edit = null; thanks(from, o ? 'Your change to ' + r.title : r.title); } catch (x) { toast(x.message); }
   b.disabled = false; b.textContent = 'Send to Ryan';
 };
+
+// ---------- a new or replacement photo for one recipe ----------
+let PH = null;
+function phOpen(id) {
+  const r = byId(id); if (!r) return; PH = {id, files: [], swap: '', send: ''};
+  box(`<h2>${r.photos.length ? 'Update Photo' : 'Add a Photo'}</h2><p class="soft" style="margin-top:8px">${esc(r.title)}</p><form id="p-form" class="form">
+  <div><button type="button" class="drop" data-act="phpick"><strong>Take or choose a photo</strong><span>You can crop it before you send it</span></button><input type="file" id="p-pick" accept="image/*" multiple hidden></div><ul class="pics" id="p-list"></ul>
+  ${r.photos.length ? `<div><strong>What should it do?</strong><div class="phopt" id="p-opt" role="group" aria-label="What should it do?"><button type="button" data-act="phmode" data-p="">Add it to the recipe</button>${r.photos.map((p, i) => `<button type="button" data-act="phmode" data-p="${esc(p)}"><img alt="" src="${esc(pid(p))}">Replace ${r.photos.length > 1 ? `photo ${i + 1}` : 'this photo'}</button>`).join('')}</div></div>` : ''}
+  <label class="f">Your name<input id="p-from" autocomplete="given-name" maxlength="80"></label><label class="f">Note for Ryan (optional)<input id="p-msg" autocomplete="off" maxlength="2000"></label><input id="p-site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
+  <p class="soft">Ryan looks it over, then adds it to the cookbook.</p><div class="foot"><button class="go" id="p-send">Send to Ryan</button><button type="button" data-act="close">Cancel</button></div></form>`);
+  $('p-from').value = Family.name(); $('box').scrollTop = 0; phDraw();
+  $('p-pick').onchange = async e => {
+    const ph = PH; for (const f of await picked(e)) { if (ph.files.length >= 12) { toast('You can send up to 12 at a time.'); break; } try { const b = await shrink(f, 2000); ph.files.push({b, url: URL.createObjectURL(b)}); } catch { toast(`Couldn’t open ${f.name}. Try a JPEG or PNG.`); } }
+    if (PH === ph) phDraw();
+  };
+  $('p-form').onsubmit = async e => {
+    e.preventDefault(); const ph = PH, from = $('p-from').value.trim(), b = $('p-send');
+    if (!ph.files.length) return toast('Choose a photo first.');
+    if (!from) { $('p-from').focus(); return toast('Add your name so Ryan knows who sent it.'); }
+    b.disabled = true; b.textContent = 'Sending…';
+    try { // sent as a change that only touches photos
+      await Family.send({kind: 'change', id: ph.send ||= Family.newId(), recipeId: r.id, title: 'Photo for ' + r.title, from, message: $('p-msg').value.trim(), recipe: {photosOnly: true, title: r.title, replace: ph.swap}, keepPhotos: r.photos.filter(p => p !== ph.swap), website: $('p-site').value}, ph.files.map(x => x.b));
+      if (PH === ph) thanks(from, 'Your photo for ' + r.title); else toast('Your photo was sent.'); return;
+    } catch (x) { toast(x.message); }
+    if (PH === ph) { b.disabled = false; b.textContent = 'Send to Ryan'; }
+  };
+}
+function phDraw() {
+  $('p-list').innerHTML = PH.files.map((x, i) => `<li><img alt="New photo ${i + 1}" src="${esc(x.url)}"><div class="row"><button type="button" data-act="phcrop" data-i="${i}">Crop</button><button type="button" class="txt" data-act="phrm" data-i="${i}">Remove</button></div></li>`).join('');
+  document.querySelectorAll('#p-opt button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === PH.swap));
+}
+async function phCrop(i) { const ph = PH, x = ph.files[i], b = await cropPhoto(x.b, 'Use photo'); if (b && b !== x.b) { x.b = b; x.url = URL.createObjectURL(b); if (PH === ph && $('p-list')) phDraw(); } }
 
 let listY = 0;
 try { S.shopBy = localStorage.getItem('rb-shopby') || 'meal'; } catch {}

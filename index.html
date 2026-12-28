@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#c4161c">
 <meta name="apple-mobile-web-app-title" content="Recipe Box">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png?v=2"><link rel="icon" href="icon.svg?v=2" type="image/svg+xml"><link rel="alternate icon" href="icon-192.png?v=2">
 <style>
 /* A 1950s American kitchen cookbook: cherry-red cover, white pages, script titles, Clarendon text, aqua and mustard as the spot colours. */
 :root{color-scheme:light dark;--bg:light-dark(#fffefb,#241010);--ink:light-dark(#2a1512,#fbeee2);--soft:light-dark(#725751,#cfb0a6);--band:light-dark(#c4161c,#8e1218);--bandink:#fff;--field:light-dark(#fff,#1a0b0b);--line:light-dark(#e8d8d0,#573130);--panel:light-dark(#e2f2ef,#33201f);--hot:light-dark(#c4161c,#ff8a7c);--onhot:light-dark(#fff,#241010);--must:light-dark(#f7cb4d,#e3b233);--script:'Oleo Script',Georgia,serif;--slab:Besley,'Century Schoolbook',Georgia,serif}
@@ -139,7 +139,7 @@ main{padding-block:22px 60px}
 .addpic{display:inline-flex;align-items:center;gap:12px;margin-top:18px;min-height:56px;border-style:dashed;border-color:var(--hot);color:var(--hot);padding:0 20px}.addpic svg{flex:none}
 .shots{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin-top:18px}.shots img{height:min(46vh,380px);max-width:100%;object-fit:cover;border-radius:8px;scroll-snap-align:start;cursor:zoom-in}
 .shotw{position:relative;width:fit-content;max-width:100%;min-width:190px;min-height:80px}
-.pics{list-style:none;padding:0;margin:18px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:18px}.pics img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--panel)}.pics .row{margin-top:8px;gap:4px}.pmsg{flex:1 0 100%;display:flex;align-items:center;gap:6px;font-weight:600}
+.pics{list-style:none;padding:0;margin:18px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:18px}.pics img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--panel)}.pics .row{margin-top:8px;gap:4px}.pmsg{flex:1 0 100%;display:flex;align-items:center;gap:6px;font-weight:600}
 .onpic{position:absolute;right:10px;bottom:10px;display:inline-flex;align-items:center;gap:9px;padding:0 16px;border:1px solid #fff;border-radius:22px;background:#fff;color:#2a1512;font-size:15px}.onpic svg{width:22px;height:19px;flex:none}.onpic:disabled{opacity:1}
 .ing{list-style:none;padding:0;margin:12px 0}.ing{font-family:var(--slab)}.ing li{border-bottom:1px solid var(--line)}.ing label{display:flex;gap:12px;padding:10px 0;align-items:flex-start;cursor:pointer}.ing :checked+span{text-decoration:line-through;color:var(--soft)}
 .plan4{border:2px solid var(--hot);border-radius:6px;padding:12px 14px;margin-top:12px;display:grid;gap:4px;font-size:16px}.plan4 a{color:var(--hot);font-weight:600}
@@ -241,7 +241,18 @@ dialog .form{display:grid;gap:16px;margin-top:16px}.trio{display:grid;grid-templ
 <div class="foot"><button class="go" id="esave">Send to Ryan</button><button type="button" data-act="close">Cancel</button></div></form></dialog>
 <dialog id="box"></dialog><dialog id="cook"></dialog><dialog id="zoom" class="zoom" data-act="close"></dialog>
 <div id="timers" popover="manual"></div><div id="toast" popover="manual" role="status"></div>
-<link rel="stylesheet" href="glass.css?v=202612272224">
-<style>.mfile{width:96px;height:96px;border-radius:10px;background:var(--panel);padding:38px 8px 6px;font-size:13px;overflow:hidden;overflow-wrap:anywhere}</style>
-<script src="config.js?v=202612272224"></script><script src="core.js?v=202612272224"></script><script src="family.js?v=202612272224"></script><script src="app.js?v=202612272224"></script>
+<style>
+.tmv{display:block;margin:22px 0 10px;text-align:center;font:700 clamp(38px,9vw,54px)/1.1 var(--slab);font-variant-numeric:tabular-nums}
+.tmr{display:flex;align-items:center;gap:14px;max-width:520px;margin:auto}.tmr button{flex:none;width:52px;height:52px;padding:0;font-size:26px}.tmr input#tmr{flex:1;padding:0;border:0;background:none;box-shadow:none;accent-color:var(--hot)}.tme{display:flex;justify-content:space-between;max-width:520px;margin:4px auto 22px;padding-inline:66px;color:var(--soft);font-size:15px}
+.cstage{display:grid;place-items:center;margin:14px 0;padding:16px;background:#1c1220;border-radius:14px;user-select:none;-webkit-user-select:none}.cpic{position:relative;line-height:0;max-width:100%}.cpic img{max-width:100%;max-height:min(58dvh,560px);-webkit-user-drag:none;pointer-events:none}
+.cshade{position:absolute;inset:0;overflow:hidden}.cshade i{position:absolute;box-shadow:0 0 0 4000px #1c1220a6}
+.cbox{position:absolute;touch-action:none;cursor:move;border:2px solid #fff;box-shadow:0 0 0 1px #0006;background:linear-gradient(#fff6,#fff6) 33.3% 0/1px 100% no-repeat,linear-gradient(#fff6,#fff6) 66.6% 0/1px 100% no-repeat,linear-gradient(#fff6,#fff6) 0 33.3%/100% 1px no-repeat,linear-gradient(#fff6,#fff6) 0 66.6%/100% 1px no-repeat}
+.cbox b{position:absolute;width:44px;height:44px;display:grid;place-items:center;translate:-50% -50%;left:50%;top:50%}.cbox b::after{content:'';width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--band);box-shadow:0 1px 4px #0007}
+.cbox b[data-h*=n]{top:0}.cbox b[data-h*=s]{top:100%}.cbox b[data-h*=w]{left:0}.cbox b[data-h*=e]{left:100%}.cbox b:is([data-h=n],[data-h=s]){cursor:ns-resize}.cbox b:is([data-h=e],[data-h=w]){cursor:ew-resize}.cbox b:is([data-h=nw],[data-h=se]){cursor:nwse-resize}.cbox b:is([data-h=ne],[data-h=sw]){cursor:nesw-resize}
+.cbox b:is([data-h=n],[data-h=s],[data-h=e],[data-h=w])::after{width:14px;height:14px}.cbox.lock b:is([data-h=n],[data-h=s],[data-h=e],[data-h=w]){display:none}
+.crop .foot{margin-top:18px}
+</style>
+<link rel="stylesheet" href="glass.css?v=202612280019">
+<style>.phopt{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}.phopt button{padding:5px 16px 5px 5px;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;min-height:62px}.phopt button:first-child{padding-left:16px}.phopt button[aria-pressed=true]{border-color:var(--hot);box-shadow:inset 0 0 0 1.5px var(--hot)}.phopt img{width:50px;height:50px;object-fit:cover;border-radius:10px}#p-list:empty{display:none}#p-list{margin:0}.mfile{width:96px;height:96px;border-radius:10px;background:var(--panel);padding:38px 8px 6px;font-size:13px;overflow:hidden;overflow-wrap:anywhere}</style>
+<script src="config.js?v=202612280019"></script><script src="core.js?v=202612280019"></script><script src="family.js?v=202612280019"></script><script src="app.js?v=202612280019"></script>
 </body></html>
