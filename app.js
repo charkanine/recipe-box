@@ -790,7 +790,7 @@ $('recfile').onchange = async e => { const {id} = e.target.dataset; addPhotos(id
 $('swapfile').onchange = async e => { const {id, p} = e.target.dataset; swapPhoto(id, p, (await picked(e))[0]); };
 for (const ev of ['dragover', 'drop', 'dragleave']) document.addEventListener(ev, e => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); $('m-drop').classList.toggle('over', ev === 'dragover'); if (ev === 'drop') { const f = [...e.dataTransfer.files]; if ($('edit').open) return; if (S.view === 'ideas') return snap(f); if (S.view !== 'import' || !['photo', 'file'].includes(S.src)) { location.hash = 'add-file'; setTimeout(() => addFiles(f), 50); } else addFiles(f); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('tagbar').hidden) { openTags(false); $('tagb').focus(); } if (ck && !$('box').open && e.key === 'ArrowRight') A.ckgo({dataset: {n: 1}}); if (ck && !$('box').open && e.key === 'ArrowLeft' && ck.i) A.ckgo({dataset: {n: -1}}); });
-$('edit').addEventListener('cancel', e => { const b = S.edit?.base, v = formVals(); if (b ? v.title !== b.title || v.ingredients !== b.ingredients.join('\n') || v.steps !== b.steps.join('\n') || v.notes !== b.notes : v.title || v.ingredients || v.steps) { e.preventDefault(); toast('Press Send to Ryan or Cancel to close this.'); } });
+$('edit').addEventListener('cancel', e => { const b = S.edit?.base, v = formVals(); if (b ? v.title !== b.title || v.ingredients !== b.ingredients.join('\n') || v.steps !== b.steps.join('\n') || v.notes !== b.notes : v.title || v.ingredients || v.steps) { e.preventDefault(); toast('Press Send to #TheBox or Cancel to close this.'); } });
 
 // ---------- sending to Ryan (family copy only) ----------
 // A link, photo, file or pasted text is sent as it is, and gets turned into a recipe on Ryan's side.
@@ -820,7 +820,7 @@ $('m-form').onsubmit = async e => {
     await Family.send({...s, title, id: OUT.id ||= Family.newId()}, src === 'web' || src === 'text' ? [] : OUT.files.map(x => x.file));
     OUT.id = ''; OUT.files = []; $('m-link').value = $('m-paste').value = $('m-msg').value = ''; drawMat(); location.hash = 'add'; thanks(s.from, 'Your recipe');
   } catch (x) { toast(x.message); }
-  b.disabled = false; b.textContent = 'Send to Ryan';
+  b.disabled = false; b.textContent = 'Send to #TheBox';
 };
 $('eform').onsubmit = async e => { // a typed recipe, or a suggested change to one
   e.preventDefault(); const b = $('esave'), ed = S.edit, v = formVals(), from = whoRead('e'), message = $('e-msg').value.trim(), o = ed.base;
@@ -832,7 +832,7 @@ $('eform').onsubmit = async e => { // a typed recipe, or a suggested change to o
   r.by = o ? o.by : from; // a change keeps the name of whoever added it first
   b.disabled = true; b.textContent = 'Sending…';
   try { await Family.send({kind: o ? 'change' : 'new', id: ed.send ||= Family.newId(), recipeId: ed.id || '', title: r.title, from, message, recipe: r, keepPhotos, website: $('e-site').value}, add); $('edit').close(); S.edit = null; thanks(from, o ? 'Your change to ' + r.title : r.title); } catch (x) { toast(x.message); }
-  b.disabled = false; b.textContent = 'Send to Ryan';
+  b.disabled = false; b.textContent = 'Send to #TheBox';
 };
 
 // ---------- a new or replacement photo for one recipe ----------
@@ -843,7 +843,7 @@ function phOpen(id) {
   <div><button type="button" class="drop" data-act="phpick"><strong>Take or choose a photo</strong><span>You can crop it before you send it</span></button><input type="file" id="p-pick" accept="image/*" multiple hidden></div><ul class="pics" id="p-list"></ul>
   ${r.photos.length ? `<div><strong>What should it do?</strong><div class="phopt" id="p-opt" role="group" aria-label="What should it do?"><button type="button" data-act="phmode" data-p="">Add it to the recipe</button>${r.photos.map((p, i) => `<button type="button" data-act="phmode" data-p="${esc(p)}"><img alt="" src="${esc(pid(p))}">Replace ${r.photos.length > 1 ? `photo ${i + 1}` : 'this photo'}</button>`).join('')}</div></div>` : ''}
   <div class="who">${whoHtml('p', 'Your first name')}</div><label class="f">Note for Ryan (optional)<input id="p-msg" autocomplete="off" maxlength="2000"></label><input id="p-site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
-  <p class="soft">Ryan looks it over, then adds it to the cookbook.</p><div class="foot"><button class="go" id="p-send">Send to Ryan</button><button type="button" data-act="close">Cancel</button></div></form>`);
+  <p class="soft">Ryan looks it over, then adds it to the cookbook.</p><div class="foot"><button class="go" id="p-send">Send to #TheBox</button><button type="button" data-act="close">Cancel</button></div></form>`);
   whoFill('p', Family.name()); $('box').scrollTop = 0; phDraw();
   $('p-pick').onchange = async e => {
     const ph = PH; for (const f of await picked(e)) { if (ph.files.length >= 12) { toast('You can send up to 12 at a time.'); break; } try { const b = await shrink(f, 2000); ph.files.push({b, url: URL.createObjectURL(b)}); } catch { toast(`Couldn’t open ${f.name}. Try a JPEG or PNG.`); } }
@@ -858,7 +858,7 @@ function phOpen(id) {
       await Family.send({kind: 'change', id: ph.send ||= Family.newId(), recipeId: r.id, title: 'Photo for ' + r.title, from, message: $('p-msg').value.trim(), recipe: {photosOnly: true, title: r.title, replace: ph.swap}, keepPhotos: r.photos.filter(p => p !== ph.swap), website: $('p-site').value}, ph.files.map(x => x.b));
       if (PH === ph) thanks(from, 'Your photo for ' + r.title); else toast('Your photo was sent.'); return;
     } catch (x) { toast(x.message); }
-    if (PH === ph) { b.disabled = false; b.textContent = 'Send to Ryan'; }
+    if (PH === ph) { b.disabled = false; b.textContent = 'Send to #TheBox'; }
   };
 }
 function phDraw() {
