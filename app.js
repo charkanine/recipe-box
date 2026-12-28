@@ -166,6 +166,35 @@ function photoBox(id) {
 }
 $('box').addEventListener('close', () => { const m = S.pmsg; S.pbox = ''; S.pmsg = null; if (m) toast(m.text, 'Undo', m.undo); });
 
+// ---------- sharing a recipe ----------
+// The files are made before the buttons turn on, because a phone only opens its share menu straight after a tap.
+let shareNow = null;
+const canSend = f => { try { return !shareNow?.blocked && !!navigator.share && !!navigator.canShare?.({files: [f]}); } catch { return false; } };
+function drawShare() {
+  const s = shareNow, send = s.files && canSend(s.files.picture) && canSend(s.files.pdf), save = true, touch = matchMedia('(pointer:coarse)').matches, verb = send || !s.files ? 'Share' : 'Save';
+  const hold = touch ? 'Press and hold the picture to save or send it.' : 'Right-click the picture to copy or save it.';
+  box(`<h2>Share Recipe</h2><p class="soft" style="margin-top:8px">${esc([s.r.title, s.made].filter(Boolean).join(' · '))}</p>
+  <div class="shpic" tabindex="0" role="group" aria-label="Preview">${s.url ? `<img alt="The whole recipe as a picture" src="${s.url}">` : `<p role="status">${s.err ? 'That didn’t work. Close this and try again.' : 'Getting it ready…'}</p>`}</div>
+  ${s.files && !send ? `<p class="shnote">${save ? 'Save it, then attach it to a text or email.' + (touch ? ' Or press and hold the picture.' : '') : hold}</p>` : ''}
+  <div class="foot shgo">${!s.files || send || save ? `<button class="go" data-act="sendit" data-f="picture" ${s.files ? '' : 'disabled'}><b>${verb} picture</b><small>Best for texts</small></button><button data-act="sendit" data-f="pdf" ${s.files ? '' : 'disabled'}><b>${verb} PDF</b><small>Best for email and printing</small></button>` : ''}<button data-act="close">Close</button></div>`);
+}
+async function openShare(r, k) {
+  const n = baseN(r), link = /^https:\/\/\S+$/.test(r.source), s = shareNow = {r, made: madeOf(r, k) || r.servings}; drawShare();
+  try {
+    let photo = null; if (r.photos.length) try { photo = await picBlob(r.photos[0]); } catch {} // a missing photo shouldn't stop the recipe
+    s.files = await ShareCard.make({title: r.title, facts: [r.time, s.made].filter(Boolean).join(' · '), resized: n && k !== 1 ? `Resized from ${r.est ? 'about ' : ''}${C.fmt(n)} to ${C.fmt(n * k)} ${unitOf(r)}. Amounts inside the steps are for the original size.` : '', ingredients: r.ingredients.map(l => isHead(l) ? l : C.scale(l, k)), steps: r.steps, notes: r.notes, source: link ? r.source.replace(/^https:\/\/(www\.)?/, '').split('/')[0] : r.source}, photo);
+    if (shareNow === s) s.url = URL.createObjectURL(s.files.picture);
+  } catch { s.err = true; }
+  if (shareNow === s) drawShare();
+}
+const saveFile = async f => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+async function sendIt(kind) {
+  const s = shareNow, f = s?.files?.[kind]; if (!f) return;
+  if (canSend(f)) try { await navigator.share({files: [f], title: s.r.title}); return; } catch (e) { if (e.name === 'AbortError') return; s.blocked = true; if (shareNow === s) drawShare(); return; } // closed by the person, or not allowed here
+  try { await saveFile(f); } catch { toast('That wasn’t saved.'); }
+}
+$('box').addEventListener('close', () => { if (shareNow?.url) URL.revokeObjectURL(shareNow.url); shareNow = null; });
+
 // ---------- drawing ----------
 const VIEWS = ['home', 'recipes', 'recipe', 'planner', 'groceries', 'ideas', 'tips', 'import'];
 const show = v => { for (const s of VIEWS) $('v-' + s).hidden = s !== v; $('tabs').hidden = $('crowdbox').hidden = v !== 'recipes'; document.querySelectorAll('nav.main a').forEach(a => { const on = a.hash === '#' + ({recipe: byId(S.rid) && isTip(byId(S.rid)) ? 'tips' : 'recipes', ideas: 'home'}[v] || v); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); }); $('addb').setAttribute('aria-pressed', v === 'import'); };
@@ -298,7 +327,7 @@ function drawRecipe() {
   if (isTip(r)) return drawTip(r, v);
   const p = r.ingredients.length ? mealNow() : null; if (p) S.k = +p.k || 1; else S.k ||= sizeOf(r);
   const link = /^https:\/\/\S+$/.test(r.source), n = C.serves(r.servings), fam = familyOf(r);
-  html(v, `<div class="row"><button data-act="back">Back</button><span class="grow"></span><button data-act="fav">${r.fav ? '★ Favorite' : '☆ Favorite'}</button><button data-act="editr">Suggest a change</button><button data-act="copyr">Copy</button></div>
+  html(v, `<div class="row"><button data-act="back">Back</button><span class="grow"></span><button data-act="fav">${r.fav ? '★ Favorite' : '☆ Favorite'}</button><button data-act="editr">Suggest a change</button><button data-act="sharer">Share</button><button data-act="copyr">Copy</button></div>
   <h2 style="margin-top:22px">${esc(r.title)}</h2><p class="soft" style="margin-top:8px">${esc([r.folder, r.time, madeOf(r) || r.servings].filter(Boolean).join(' · '))}</p>
   ${fam.length > 1 ? `<nav class="fam" aria-label="Versions of this recipe">${fam.map(x => `<a href="#recipe-${esc(x.id)}" ${x === r ? 'aria-current="page"' : ''}>${esc(x.variant || x.title)}</a>`).join('')}</nav>` : ''}
   ${r.photos.length ? `<div class="shotw"><div class="shots">${r.photos.map(p => `<img alt="Photo of ${esc(r.title)}" src="${esc(pid(p))}" data-act="zoom">`).join('')}</div><button class="onpic" data-act="sendphoto">${CAM}<span>Update photo</span></button></div>` : `<button class="addpic" data-act="sendphoto">${CAM}<span>Add a photo</span></button>`}
@@ -654,6 +683,7 @@ const A = {
   more: moreBox, back: () => { location.hash = isTip(byId(S.rid) || {}) && S.from === 'recipes' ? 'tips' : S.from || 'recipes'; }, close: b => (b.closest('dialog')).close(),
   fav: () => { const r = byId(S.rid); put('recipes', {...r, fav: !r.fav}); }, editr: () => openEdit(byId(S.rid)),
   copyr: () => { const r = byId(S.rid); copy([r.title, [r.servings && 'Servings: ' + (S.k === 1 ? r.servings : C.fmt(baseN(r) * S.k)), r.time && 'Time: ' + r.time].filter(Boolean).join('\n'), 'Ingredients\n' + r.ingredients.map(l => C.scale(l, S.k)).join('\n'), 'Steps\n' + r.steps.map((s, i) => `${i + 1}. ${s}`).join('\n'), r.notes && 'Notes\n' + r.notes, r.source].filter(Boolean).join('\n\n'), 'Recipe copied, ready to paste into a message.'); },
+  sharer: () => { const r = byId(S.rid); openShare(r, S.k || 1); }, sendit: b => sendIt(b.dataset.f),
   delr: async () => { const r = byId(S.rid); location.hash = isTip(r) ? 'tips' : 'recipes'; await del('recipes', r.id); toast(`Deleted ${r.title}`, 'Undo', () => put('recipes', r)); },
   scale: b => { setSize(byId(S.rid), +b.dataset.k); render(); }, csize: b => { const {id, n} = b.dataset; bump(byId(id), +n); render(); const q = [...document.querySelectorAll('[data-act=csize]')].filter(x => x.dataset.id === id); (q.find(x => x.dataset.n === n && !x.disabled) || q.find(x => !x.disabled))?.focus(); }, nocrowd: () => { S.crowd = 0; S.size = {}; keepSizes(); $('crowd').value = ''; render(); }, serve: b => { const d = +b.dataset.n, r = byId(S.rid); bump(r, d, S.k); render(); document.querySelector(`[data-act=serve][data-n="${d}"]`)?.focus(); }, zoom: b => { $('zoom').innerHTML = `<img alt="" src="${esc(b.src)}">`; $('zoom').showModal(); },
   shopr: async b => { const r = byId(S.rid); b.disabled = true; const n = await shopAdd(r.ingredients.flatMap((l, i) => S.ticks?.[r.id + i] ? [] : [{line: C.scale(l, S.k), from: r.title}])); b.disabled = false; if (n >= 0) toast(`Added ${n} ${n === 1 ? 'item' : 'items'} to your shopping list`, 'View', () => { location.hash = 'groceries'; }); },
