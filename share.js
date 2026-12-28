@@ -76,7 +76,7 @@ const ShareCard = (() => {
     x.fillStyle = '#fffefb'; x.fillRect(0, 0, W, H); x.fillStyle = RED; x.fillRect(0, 0, W, 3 * q); x.fillStyle = '#fff';
     for (let i = 0; i * q < W; i++) x.fillRect(i * q, (i % 2) * q, q, q);
     x.strokeStyle = RED; x.lineWidth = 2; x.strokeRect(1, 1, W - 2, H - 2);
-    x.font = `700 32px ${SCRIPT}`; x.fillStyle = RED; x.fillText('Recipe Box', F.m, H - 34);
+    x.font = `700 32px ${SCRIPT}`; x.fillStyle = RED; x.fillText('RecipeBox', F.m, H - 34);
     if (foot) { x.font = `400 26px ${SANS}`; x.fillStyle = SOFT; x.textAlign = 'right'; x.fillText(foot, W - F.m, H - 34); x.textAlign = 'left'; }
   }
   const TOP = 116, FOOT = 96;
