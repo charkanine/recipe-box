@@ -197,12 +197,12 @@ $('box').addEventListener('close', () => { if (shareNow?.url) URL.revokeObjectUR
 
 // ---------- drawing ----------
 const VIEWS = ['home', 'recipes', 'recipe', 'planner', 'groceries', 'ideas', 'tips', 'import'];
-const show = v => { for (const s of VIEWS) $('v-' + s).hidden = s !== v; $('tabs').hidden = $('crowdbox').hidden = v !== 'recipes'; document.querySelectorAll('nav.main a').forEach(a => { const on = a.hash === '#' + ({recipe: byId(S.rid) && isTip(byId(S.rid)) ? 'tips' : 'recipes', ideas: 'home'}[v] || v); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); }); $('addb').setAttribute('aria-pressed', v === 'import'); };
+const show = v => { for (const s of VIEWS) $('v-' + s).hidden = s !== v; $('tabs').hidden = $('crowdbox').hidden = v !== 'recipes'; document.querySelectorAll('nav.main a, #tipb').forEach(a => { const on = a.hash === '#' + ({recipe: byId(S.rid) && isTip(byId(S.rid)) ? 'tips' : 'recipes', ideas: 'home'}[v] || v); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); }); $('addb').setAttribute('aria-pressed', v === 'import'); };
 const html = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
 // The number by Shopping List: what's still to buy, from planned meals and added items. It hides at zero.
 function drawCount() {
   const n = shopList().filter(g => !g.done).length, b = $('shopn'); b.hidden = !n; b.textContent = n;
-  n ? b.parentNode.setAttribute('aria-label', `Shopping List, ${n} ${n === 1 ? 'item' : 'items'} left`) : b.parentNode.removeAttribute('aria-label');
+  b.parentNode.setAttribute('aria-label', 'Shopping List' + (n ? `, ${n} ${n === 1 ? 'item' : 'items'} left` : ''));
 }
 function render() {
   drawCount();
