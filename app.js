@@ -446,6 +446,34 @@ async function shopAdd(list) { // [{line, from}]
   } return n;
 }
 
+// ---------- i don't wanna think ----------
+// Deals up to five random dinners face down. Each card has its own number, shape and color to pick by. Nothing is saved.
+const SHAPES = {Circle: '<circle cx="50" cy="50" r="44"/>', Square: '<rect x="9" y="9" width="82" height="82" rx="7"/>', Diamond: '<path d="M50 2l45 48-45 48L5 50z"/>', Triangle: '<path d="M50 6l47 84H3z"/>', Star: '<path d="M50 2l14 31 34 4-25 23 7 34-30-17-30 17 7-34L2 37l34-4z"/>', Heart: '<path d="M50 92Q4 58 6 32 9 10 29 10q14 0 21 15Q57 10 71 10q20 0 23 22 2 26-44 60z"/>'};
+const SHADES = [['Red', '#c4161c', '#fff'], ['Teal', '#14776f', '#fff'], ['Blue', '#2f5597', '#fff'], ['Purple', '#7a4a8c', '#fff'], ['Yellow', '#f2bb35', K], ['Pink', '#f0a3a2', K]];
+const mix = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; };
+let sup = null;
+function deal() {
+  const pool = meals().filter(r => isDinner(r) && !r.tags.includes('holiday')), last = new Set(sup?.cards.map(c => c.r.id)), L = mix(pool).sort((a, b) => last.has(a.id) - last.has(b.id)); // a new deal brings new dinners when there are enough
+  if (L.length < 2) return toast('Save a few dinner recipes first.');
+  const got = [], kinds = {}; for (const r of L) { const p = protOf(r); if (got.length < 5 && (kinds[p] || 0) < 2) { got.push(r); kinds[p] = (kinds[p] || 0) + 1; } } for (const r of L) if (got.length < 5 && !got.includes(r)) got.push(r);
+  const sh = mix(Object.keys(SHAPES)), co = mix(SHADES), nu = mix([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, got.length).sort((a, b) => a - b);
+  sup = {cards: mix(got).map((r, i) => ({r, shape: sh[i], c: co[i], n: nu[i]})), won: -1}; sup.cards.forEach(({r}) => { if (r.photos[0]) new Image().src = pid(r.photos[0]); });
+  box(`<h2>I Don’t Wanna Think</h2><p id="supsay" style="margin-top:8px">These dinners are face down. Pick a number, a shape or a color.</p><ul class="deal">${sup.cards.map(({shape, c, n}, i) => `<li style="--i:${i}"><button class="sc" data-act="suppick" data-i="${i}" aria-label="Number ${n}, ${c[0].toLowerCase()} ${shape.toLowerCase()}"><span class="in"><span class="bk"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="${c[1]}">${SHAPES[shape]}</g><text x="50" y="${shape === 'Triangle' ? 77 : shape === 'Heart' ? 59 : 64}" text-anchor="middle" font-size="38" font-weight="700" font-family="Besley,Georgia,serif" fill="${c[2]}">${n}</text></svg><span class="nm">${c[0]} ${shape}</span></span><span class="fr"></span></span></button></li>`).join('')}</ul><div class="won" id="won" role="status"><p class="soft">No peeking!</p></div><div class="foot" id="supfoot"><button data-act="surprise">Deal Again</button><button data-act="close">Close</button></div>`);
+  $('box').scrollTop = 0; document.querySelector('.sc')?.focus({preventScroll: true});
+}
+function supTurn(i) {
+  const {r} = sup.cards[i], b = document.querySelector(`.sc[data-i="${i}"]`), p = r.photos[0] && pid(r.photos[0]);
+  b.querySelector('.fr').innerHTML = `<span class="pic star8" style="--t:${tint(r.folder)}">${p ? `<img alt="" src="${esc(p)}">` : art(r)}</span><span class="ft"><span>${esc(r.title)}</span></span>`;
+  b.classList.add('up'); b.dataset.act = 'supopen'; b.setAttribute('aria-label', 'See ' + r.title);
+}
+function supPick(i) {
+  if (!sup || sup.won >= 0) return; sup.won = i; const now = sup, {r} = sup.cards[i]; supTurn(i); document.querySelector('.deal').classList.add('done'); document.querySelector(`.sc[data-i="${i}"]`).classList.add('win');
+  $('supsay').textContent = 'The card has spoken. Changed your mind? Tap any other one.';
+  $('won').innerHTML = `<b>Tonight’s Dinner</b><span class="name">${esc(r.title)}</span><span class="soft">${esc([r.time, madeOf(r, sizeOf(r))].filter(Boolean).join(' · '))}</span>`;
+  $('supfoot').insertAdjacentHTML('afterbegin', `<button class="go" data-act="supopen" data-i="${i}">See Recipe</button>`); $('box').scrollTo({top: 9999, behavior: 'smooth'}); // on a small phone the answer is below the cards
+  setTimeout(() => { if (sup === now && $('box').open && document.querySelector('.deal')) sup.cards.forEach((_, j) => { if (j !== i) supTurn(j); }); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1100);
+}
+
 // ---------- what can I make ----------
 const BASIC = /^(?:(?:sea|kosher|table|fine|coarse|black|white|ground|fresh|freshly|cracked|and|or|to|taste|a|pinch|of|extra|virgin|light|olive|vegetable|canola|cooking|neutral|avocado|oil|spray|nonstick|salt|pepper|water|hot|warm|cold|ice|boiling)\s*)+$/;
 const SPICE = /\b(powder|seasoning|paprika|cumin|oregano|thyme|rosemary|cinnamon|nutmeg|cayenne|flakes|bay lea\w*|dried|garlic salt|onion salt|celery salt|coriander|turmeric|allspice|cloves? ground|ground cloves|vanilla|baking soda|cornstarch|sage|marjoram|dill weed|granulated)\b/;
@@ -705,6 +733,7 @@ const copy = (t, m) => navigator.clipboard.writeText(t).then(() => toast(m), () 
 const A = {
   new: () => openEdit(null), totips: () => { location.hash = 'tips'; }, newtip: () => { openEdit(null); $('eh').textContent = 'Send a Tip'; $('e-folder').value = TIP; $('e-notes').focus(); $('e-title').focus(); }, add: () => { location.hash = 'add'; if (S.view === 'import') setSrc(''); }, from: b => { location.hash = 'add-' + b.dataset.s; }, 'import-oe': () => { setApp('oe'); location.hash = 'add-app'; }, 'import-notes': () => { setApp('notes'); location.hash = 'add-app'; },
   cat: b => { S.quick = []; S.folder = b.dataset.f; S.tag = S.q = $('q').value = ''; location.hash = 'recipes'; },
+  surprise: deal, suppick: b => supPick(+b.dataset.i), supopen: b => { const {r} = sup.cards[+b.dataset.i]; $('box').close(); location.hash = 'recipe-' + r.id; },
   snap: () => $('fridge').click(), unhave: b => setHave(S.have.filter((_, i) => i !== +b.dataset.i)), nohave: () => { const o = S.have; setHave([]); toast('Cleared', 'Undo', () => setHave(o)); }, kinds: b => { S.allKinds = b.dataset.s === 'all'; S.more = 0; render(); }, morem: () => { S.more = (S.more || 0) + 12; render(); }, think,
   keep: async b => {
     const r = S.ideas[+b.dataset.i], id = uid(), by = myName();
