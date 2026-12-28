@@ -499,7 +499,28 @@ const DOTASK = {
   ]
 };
 const DOTSAY = {
-  hello: ['Name’s Dot. Sit anywhere. Not there.', 'Name’s Dot. I’ll do the thinking. You just sit there and look pretty.', 'Name’s Dot. Menus are for people with plans.', 'Name’s Dot. Been here since ’52. The coffee’s been here longer.', 'Name’s Dot. You look like a person who’s been staring into a fridge.', 'Name’s Dot. Put your brain in the coat check, hon.'],
+  hello: [ // [hi, then the warning that this is about to get odd]
+    ['Hey there, hon. I’m Dot. You look like you’ve had a day.', 'Let me find you some supper. My methods are a little unconventional, but stay with me.'],
+    ['Well, look what the cat dragged in. Name’s Dot.', 'I’m gonna ask you some real strange questions, and then you’re gonna eat. Trust the process.'],
+    ['Evening, sugar. I’m Dot, and I’ll be doing your thinking tonight.', 'It’s gonna sound like I hit my head. I did, but that’s unrelated.'],
+    ['Sit, sit. I’m Dot. When’s the last time you ate? Don’t answer that.', 'Answer these instead. They won’t make a lick of sense, and that’s how you know it’s working.'],
+    ['Hiya, doll. Dot’s the name.', 'Other places hand you a menu. I ask you a bunch of nonsense and get a feeling in my elbow.'],
+    ['Oh, honey. I know that face. That’s a “what’s for dinner” face. I’m Dot.', 'I’ve got a system. The health inspector called it “troubling.” Ready?'],
+    ['Welcome in, hon. I’m Dot. Take a load off.', 'I’m about to get peculiar on you. Just say the first thing that pops in your head.'],
+    ['There you are! I’m Dot. I’ve been expecting you. I say that to everybody.', 'Three questions. None of ’em are about food. Don’t make it weird, that’s my job.'],
+    ['Hey, sweet pea. Name’s Dot. Rough one, huh?', 'You rest that pretty head. I’ll ask some odd things, you play along, and somehow there’s dinner.'],
+    ['Coffee’s hot, pie’s cold, and I’m Dot.', 'Now, my way of picking supper raises some eyebrows. Mostly my own. Hang in there with me.'],
+    ['Lemme guess. You opened the fridge, sighed, and closed it. I’m Dot.', 'I can fix that, but I gotta ask you some things that’ll concern you.'],
+    ['Hi, hon. I’m Dot. Thirty years in this apron and I’ve never once used a menu.', 'I go by vibes, bunions and a few very personal questions about nothing.'],
+    ['Look at you, still standing. I’m Dot, and I’m proud of you.', 'Next part’s a little cuckoo. Nod, smile, pick an answer, and nobody gets hurt.'],
+    ['Pull up a stool, sugar. I’m Dot.', 'My doctor says I should warn folks before I start. So, consider yourself warned.'],
+    ['Hey, hon. Dot. Like the thing at the end of a sentence, but chattier.', 'I’m gonna ask you a few things no waitress should ask. There’s a method. I lost it, but there was one.'],
+    ['You hungry, or just standing there gorgeous? I’m Dot.', 'Either way, I got questions. They’re not normal. Neither am I. Let’s eat.'],
+    ['Oh good, a live one. I’m Dot.', 'I pick your dinner by asking about anything except dinner. It’s science. Don’t tell the scientists.'],
+    ['C’mon in, hon, shoes optional. I’m Dot.', 'This’ll feel less like ordering and more like a fever dream. You’re gonna love it.']],
+  ready: ['Hit Me, Dot', 'Okay, I’m Scared', 'Do Your Worst', 'I Trust You, Dot', 'Let’s Get Weird', 'Fine, But I’m Hungry'],
+  go: ['Atta kid. Here we go.', 'That’s the spirit. Okay, focus.', 'Good. No takebacks.', 'Brave. I like that in a customer.', 'All right, deep breath.', 'Perfect. Eyes on me, hon.'],
+  again: ['Back for more? I knew you liked me.', 'Round two, hon. I’ve got stranger ones.', 'New order! Forget everything you told me. I did.', 'Okay, clean slate. Dirty apron, clean slate.', 'Again? My mother warned me about you.'],
   yell: ['One of those, and step on it! They’re wilting out here!', 'Table four can’t make decisions, so I made one!', 'Order in! And Frank, wash your hands this time!', 'Fire one up, Frank! They’ve got the hungry eyes!', 'One dinner! And hold the attitude, that’s my job!', 'Frank! Put down the crossword! We got a live one!'],
   serve: ['Here ya go, hon. Act surprised, the cook’s sensitive.', 'Ta-da. Tips are appreciated. Compliments don’t pay rent.', 'One dinner. I only sneezed near it.', 'Careful, plate’s hot. So am I, but nobody warns ’em.', 'Look at that. And you didn’t have to use your brain once.', 'Eat up. You’ll need your strength for the dishes.', 'Science? No, sugar. Thirty years and a good pair of shoes.'],
   back: ['Send it back? It just got here. It had dreams.', 'Fine. I’ll tell the cook. He’s already crying.', 'Ooh, we got a restaurant critic.', 'I’ve had shorter marriages, hon.', 'Now you’re just making me walk for exercise.', 'The cook wants to know if you want to come back here and do it yourself. You do. That’s how this works.', 'My feet have filed a complaint.', 'I’m calling your mother.'],
@@ -519,9 +540,10 @@ ${up ? `<path d="M46 210q-10-20-6-42" stroke="#f7cfae" stroke-width="17" stroke-
 let dot = null, dotSeen = [], dotUsed = new Set(); try { const v = JSON.parse(localStorage.getItem('rb-dot') || '[]'); if (Array.isArray(v)) dotSeen = v.map(String); } catch {} // dinners she served lately, newest last
 const any = L => L[Math.random() * L.length | 0], dotHas = (r, t) => DOTHAS[t][1](r);
 const dotFresh = (key, L) => { const f = L.filter((_, i) => !dotUsed.has(key + i)), x = f.length ? any(f) : any(L); if (!f.length) L.forEach((_, i) => dotUsed.delete(key + i)); dotUsed.add(key + L.indexOf(x)); return x; }; // no repeats until she runs out
-function dotStart() {
+function dotStart(again) {
   const pool = mix(meals().filter(r => isDinner(r) && !r.tags.includes('holiday'))); if (pool.length < 2) return toast('Save a few dinner recipes first.');
-  dot = {pool, order: mix(Object.keys(DOTASK)), picks: [], sent: 0, say: dotFresh('hello', DOTSAY.hello)}; dotAsk();
+  dot = {pool, order: mix(Object.keys(DOTASK)), picks: [], sent: 0, say: again ? dotFresh('again', DOTSAY.again) : dotFresh('go', DOTSAY.go)}; if (again) return dotAsk();
+  const [hi, warn] = dotFresh('hello', DOTSAY.hello); dot.bubble = `<p>${esc(hi)}</p><p class="q">${esc(warn)}</p>`; dotFrame(`<ul class="dota one"><li><button data-act="dotgo">${esc(any(DOTSAY.ready))}</button></li></ul>`);
 }
 function dotFrame(body, foot, up) {
   const was = $('box').open && !!$('dotsay'); box(`<button class="dotx" data-act="close" aria-label="Close">×</button><h2>I Don’t Wanna Think</h2><div class="dotrow"><div class="dotpic star8 ${up ? 'up' : ''}">${DOTPIC(up)}</div><div class="dotsay" id="dotsay" tabindex="-1">${dot.bubble}</div></div>${body}${foot ? `<div class="foot" id="dotfoot">${foot}</div>` : ''}`);
@@ -543,7 +565,7 @@ function dotServe() {
   const say = dot.sent ? DOTSAY.back[Math.min(dot.sent, DOTSAY.back.length) - 1] : dotFresh('serve', DOTSAY.serve), miss = mix(DOTSAY.miss), said = any(dot.picks).name.replace(/\.$/, '').replace(/[“”]/g, ''), dish = r.title.replace(/ \([^)]*\)$/, '');
   dot.r = r; dot.bubble = `<p>${esc(say)}</p><p class="q">${esc(dotFresh('why', DOTSAY.why).replace(/“A([.,]?)”/, (_, c) => `“${said}${c}”`).replace(/\bD\b(?!’)/, () => dish))}</p>`;
   dotFrame(`<div class="check"><div class="ckh"><b>Guest Check</b><span>Server: Dot</span></div><ul>${dot.picks.map(x => { const ok = dotHas(r, x.trait); return `<li><span>${esc(x.name)}</span><i></i><span class="${ok ? '' : 'no'}">${esc(ok ? DOTHAS[x.trait][0] : miss.pop())}</span></li>`; }).join('')}</ul><div class="ckd"><div class="pic star8" style="--t:${tint(r.folder)}">${p ? `<img alt="" src="${esc(p)}">` : art(r)}</div><div><small>Tonight’s Dinner</small><span class="name">${esc(r.title)}</span><small class="soft">${esc([r.time, madeOf(r, sizeOf(r))].filter(Boolean).join(' · '))}</small></div></div></div>`,
-    `<button class="go" data-act="dotopen">See Recipe</button><button data-act="dotback">Send It Back</button><button data-act="surprise">New Order</button>`, true);
+    `<button class="go" data-act="dotopen">See Recipe</button><button data-act="dotback">Send It Back</button><button data-act="dotnew">New Order</button>`, true);
 }
 const dotBack = () => { dot.sent++; dotServe(); };
 
@@ -806,7 +828,7 @@ const copy = (t, m) => navigator.clipboard.writeText(t).then(() => toast(m), () 
 const A = {
   new: () => openEdit(null), totips: () => { location.hash = 'tips'; }, newtip: () => { openEdit(null); $('eh').textContent = 'Send a Tip'; $('e-folder').value = TIP; $('e-notes').focus(); $('e-title').focus(); }, add: () => { location.hash = 'add'; if (S.view === 'import') setSrc(''); }, from: b => { location.hash = 'add-' + b.dataset.s; }, 'import-oe': () => { setApp('oe'); location.hash = 'add-app'; }, 'import-notes': () => { setApp('notes'); location.hash = 'add-app'; },
   cat: b => { S.quick = []; S.folder = b.dataset.f; S.tag = S.q = $('q').value = ''; location.hash = 'recipes'; },
-  surprise: dotStart, dotpick: b => dotPick(+b.dataset.i), dotserve: dotServe, dotback: dotBack, dotopen: () => { const {r} = dot; $('box').close(); location.hash = 'recipe-' + r.id; },
+  surprise: () => dotStart(), dotgo: dotAsk, dotnew: () => dotStart(true), dotpick: b => dotPick(+b.dataset.i), dotserve: dotServe, dotback: dotBack, dotopen: () => { const {r} = dot; $('box').close(); location.hash = 'recipe-' + r.id; },
   snap: () => $('fridge').click(), unhave: b => setHave(S.have.filter((_, i) => i !== +b.dataset.i)), nohave: () => { const o = S.have; setHave([]); toast('Cleared', 'Undo', () => setHave(o)); }, kinds: b => { S.allKinds = b.dataset.s === 'all'; S.more = 0; render(); }, morem: () => { S.more = (S.more || 0) + 12; render(); }, think,
   keep: async b => {
     const r = S.ideas[+b.dataset.i], id = uid(), by = myName();
