@@ -170,7 +170,13 @@ $('box').addEventListener('close', () => { const m = S.pmsg; S.pbox = ''; S.pmsg
 const VIEWS = ['home', 'recipes', 'recipe', 'planner', 'groceries', 'ideas', 'tips', 'import'];
 const show = v => { for (const s of VIEWS) $('v-' + s).hidden = s !== v; $('tabs').hidden = $('crowdbox').hidden = v !== 'recipes'; document.querySelectorAll('nav.main a').forEach(a => { const on = a.hash === '#' + ({recipe: byId(S.rid) && isTip(byId(S.rid)) ? 'tips' : 'recipes', ideas: 'home'}[v] || v); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); }); $('addb').setAttribute('aria-pressed', v === 'import'); };
 const html = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
+// The number by Shopping List: what's still to buy, from planned meals and added items. It hides at zero.
+function drawCount() {
+  const n = shopList().filter(g => !g.done).length, b = $('shopn'); b.hidden = !n; b.textContent = n;
+  n ? b.parentNode.setAttribute('aria-label', `Shopping List, ${n} ${n === 1 ? 'item' : 'items'} left`) : b.parentNode.removeAttribute('aria-label');
+}
 function render() {
+  drawCount();
   $('folderlist').innerHTML = [...new Set([...folders(), 'Breakfast', 'Mains', 'Sides', 'Soups', 'Salads', 'Desserts', 'Drinks', TIP])].map(f => `<option value="${esc(f)}">`).join('');
   $('loading').hidden = S.ready || !['home', 'recipes'].includes(S.view); $('finder').hidden = !S.recipes.length || !['home', 'recipes'].includes(S.view);
   ({home: drawHome, recipes: drawList, recipe: drawRecipe, planner: drawWeek, groceries: drawShop, ideas: drawIdeas, tips: drawTips, import: () => {}})[S.view]();
@@ -231,7 +237,7 @@ const shopList = () => [...S.plan.flatMap(needs), ...S.groc];
 const ingHtml = (r, k, pre, p) => { const K = ingKeys(r), done = p && [...(p.have || []), ...(p.got || [])]; return `<ul class="ing">${r.ingredients.map((l, i) => isHead(l) ? `<li class="h">${esc(l)}</li>` : `<li><label><input type="checkbox" id="${pre}${i}" ${(p ? done.includes(K[i]) : S.ticks?.[r.id + i]) ? 'checked' : ''} ${p ? `data-have="${i}"` : `data-tick="${esc(r.id) + i}"`}><span>${esc(C.scale(l, k))}</span></label></li>`).join('')}</ul>`; };
 function mealNote(p) {
   const n = needs(p).filter(g => !g.done).length;
-  return `<div class="plan4"><strong>Planned for ${esc(dayName(p.date))}</strong><span>${n ? `Check off what you already have. The other ${n === 1 ? 'one is' : n + ' are'} on your <a href="#groceries">grocery list</a>.` : 'You have everything for this meal.'}</span></div>`;
+  return `<div class="plan4"><strong>Planned for ${esc(dayName(p.date))}</strong><span>${n ? `Check off what you already have. The other ${n === 1 ? 'one is' : n + ' are'} on your <a href="#groceries">shopping list</a>.` : 'You have everything for this meal.'}</span></div>`;
 }
 // ---------- kitchen tips ----------
 // A tip is a note: a line in CAPITALS starts a section, and "Food: 400°F, 5 min" becomes a row.
@@ -273,7 +279,7 @@ function drawRecipe() {
   <h2 style="margin-top:22px">${esc(r.title)}</h2><p class="soft" style="margin-top:8px">${esc([r.folder, r.time, madeOf(r) || r.servings].filter(Boolean).join(' · '))}</p>
   ${fam.length > 1 ? `<nav class="fam" aria-label="Versions of this recipe">${fam.map(x => `<a href="#recipe-${esc(x.id)}" ${x === r ? 'aria-current="page"' : ''}>${esc(x.variant || x.title)}</a>`).join('')}</nav>` : ''}
   ${r.photos.length ? `<div class="shotw"><div class="shots">${r.photos.map(p => `<img alt="Photo of ${esc(r.title)}" src="${esc(pid(p))}" data-act="zoom">`).join('')}</div><button class="onpic" data-act="sendphoto">${CAM}<span>Update photo</span></button></div>` : `<button class="addpic" data-act="sendphoto">${CAM}<span>Add a photo</span></button>`}
-  <div class="row" style="margin-top:18px">${link && !r.ingredients.length && !r.steps.length ? `<a class="open" href="${esc(r.source)}">Open the recipe page</a>` : ''}${r.steps.length ? '<button class="go" data-act="cook">Start cooking</button>' : ''}<button data-act="planr">Add to planner</button>${r.ingredients.length && !p ? '<button data-act="shopr">Add to groceries</button>' : ''}</div>
+  <div class="row" style="margin-top:18px">${link && !r.ingredients.length && !r.steps.length ? `<a class="open" href="${esc(r.source)}">Open the recipe page</a>` : ''}${r.steps.length ? '<button class="go" data-act="cook">Start cooking</button>' : ''}<button data-act="planr">Add to planner</button>${r.ingredients.length && !p ? '<button data-act="shopr">Add to shopping list</button>' : ''}</div>
   <div class="rec"><div class="${r.ingredients.length ? 'page' : ''}">${r.ingredients.length ? `<h3>Ingredients</h3>${n ? `<div class="serv"><div class="row"><button data-act="serve" data-n="-1" aria-label="Fewer servings" ${n * S.k <= stepOf(r) ? 'disabled' : ''}>−</button><input id="servn" inputmode="decimal" aria-label="Servings" value="${C.fmt(n * S.k)}"><button data-act="serve" data-n="1" aria-label="More servings">+</button><span class="grow">${esc(unitOf(r))}</span></div>${S.k !== 1 ? `<div class="row"><span class="grow">Resized from ${r.est ? 'about ' : ''}${C.fmt(n)}. Amounts written inside the steps stay as they were.</span><button class="txt" data-act="scale" data-k="1">Reset</button></div>` : r.est ? '<div>This is an estimate.</div>' : ''}</div>` : `<form class="serv" id="servask"><label class="f">How many does this serve?<span class="row" style="flex-wrap:nowrap;display:flex"><input id="servset" inputmode="numeric" placeholder="4" style="width:90px"><button>Set</button></span></label><span>Then you can resize the ingredients for any number of people.</span></form>`}${p ? mealNote(p) : ''}${ingHtml(r, S.k, 'i', p)}` : ''}</div>
   <div>${r.steps.length ? `<h3>Steps</h3><ol class="steps">${r.steps.map(s => isHead(s) ? `<li class="h">${esc(s)}</li>` : `<li>${stepHtml(s)}</li>`).join('')}</ol>` : ''}${r.notes ? `<h3>Notes</h3><div class="notes">${esc(r.notes)}</div>` : ''}${r.source ? `<p style="margin-top:16px;overflow-wrap:anywhere">From ${link ? `<a href="${esc(r.source)}" style="color:var(--hot)">${esc(r.source.replace(/^https:\/\/(www\.)?/, '').split('/')[0])}</a>` : esc(r.source)}</p>` : ''}${r.tags.length ? `<div class="chips" style="margin-top:16px">${r.tags.map(t => `<button data-act="gotag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</div></div>`);
 }
@@ -347,7 +353,7 @@ async function wpAdd() {
   w.busy = false; if (!ok) { if ($('box').open && S.wp === w) wpDraw(); return; }
   if (S.wp === w && $('box').open) $('box').close();
   if (!done.length) return toast('Those days already have meals.');
-  toast(done.length === 1 ? 'Added 1 dinner and its groceries' : `Added ${done.length} dinners and their groceries`, 'Undo', async () => { for (const id of done) await del('plan', id); });
+  toast(done.length === 1 ? 'Added 1 dinner and its shopping list items' : `Added ${done.length} dinners and their shopping list items`, 'Undo', async () => { for (const id of done) await del('plan', id); });
 }
 const aisleOf = g => S.meta.aisles.includes(g.aisle) ? g.aisle : 'Other';
 function shopGroups() { // [{title, sub, meal, items}]
@@ -627,16 +633,16 @@ const A = {
   copyr: () => { const r = byId(S.rid); copy([r.title, [r.servings && 'Servings: ' + (S.k === 1 ? r.servings : C.fmt(baseN(r) * S.k)), r.time && 'Time: ' + r.time].filter(Boolean).join('\n'), 'Ingredients\n' + r.ingredients.map(l => C.scale(l, S.k)).join('\n'), 'Steps\n' + r.steps.map((s, i) => `${i + 1}. ${s}`).join('\n'), r.notes && 'Notes\n' + r.notes, r.source].filter(Boolean).join('\n\n'), 'Recipe copied, ready to paste into a message.'); },
   delr: async () => { const r = byId(S.rid); location.hash = isTip(r) ? 'tips' : 'recipes'; await del('recipes', r.id); toast(`Deleted ${r.title}`, 'Undo', () => put('recipes', r)); },
   scale: b => { setSize(byId(S.rid), +b.dataset.k); render(); }, csize: b => { const {id, n} = b.dataset; bump(byId(id), +n); render(); const q = [...document.querySelectorAll('[data-act=csize]')].filter(x => x.dataset.id === id); (q.find(x => x.dataset.n === n && !x.disabled) || q.find(x => !x.disabled))?.focus(); }, nocrowd: () => { S.crowd = 0; S.size = {}; keepSizes(); $('crowd').value = ''; render(); }, serve: b => { const d = +b.dataset.n, r = byId(S.rid); bump(r, d, S.k); render(); document.querySelector(`[data-act=serve][data-n="${d}"]`)?.focus(); }, zoom: b => { $('zoom').innerHTML = `<img alt="" src="${esc(b.src)}">`; $('zoom').showModal(); },
-  shopr: async b => { const r = byId(S.rid); b.disabled = true; const n = await shopAdd(r.ingredients.flatMap((l, i) => S.ticks?.[r.id + i] ? [] : [{line: C.scale(l, S.k), from: r.title}])); b.disabled = false; if (n >= 0) toast(`Added ${n} items to groceries`, 'View', () => { location.hash = 'groceries'; }); },
+  shopr: async b => { const r = byId(S.rid); b.disabled = true; const n = await shopAdd(r.ingredients.flatMap((l, i) => S.ticks?.[r.id + i] ? [] : [{line: C.scale(l, S.k), from: r.title}])); b.disabled = false; if (n >= 0) toast(`Added ${n} ${n === 1 ? 'item' : 'items'} to your shopping list`, 'View', () => { location.hash = 'groceries'; }); },
   planr: () => { const r = byId(S.rid), d0 = new Date(); d0.setHours(12); box(`<h2>Plan ${esc(r.title)}</h2><ul class="pickl">${Array.from({length: 14}, (_, i) => { const d = new Date(d0); d.setDate(d.getDate() + i); return `<li><button data-act="domeal" data-d="${iso(d)}" data-id="${esc(r.id)}">${i ? '' : 'Today, '}${d.toLocaleDateString('en-US', {weekday: 'long', month: 'short', day: 'numeric'})}</button></li>`; }).join('')}</ul><button data-act="close">Cancel</button>`); },
   domeal: async b => {
     const r = byId(b.dataset.id), on = S.view === 'recipe', K = ingKeys(r), m = {id: uid(), date: b.dataset.d, recipe: r.id, title: r.title, k: on ? S.k : sizeOf(r), have: on ? K.filter((_, i) => S.ticks?.[r.id + i]) : [], got: [], at: Date.now()}; $('box').close();
     if (on) { S.pid = m.id; r.ingredients.forEach((_, i) => { if (S.ticks) delete S.ticks[r.id + i]; }); }
     if (!await put('plan', m)) return; if (!r.ingredients.length || !live(m)) return on && toast('Added to the planner');
-    on ? toast('Planned. Now check off what you have.') : toast('Added, with its groceries', 'Check off what I have', () => { S.rid = r.id; S.pid = m.id; S.k = m.k; location.hash = 'recipe-' + r.id; });
+    on ? toast('Planned. Now check off what you have.') : toast('Added, with its shopping list items', 'Check off what I have', () => { S.rid = r.id; S.pid = m.id; S.k = m.k; location.hash = 'recipe-' + r.id; });
   },
   openplan: b => { S.rid = b.dataset.id; S.k = +b.dataset.k; S.pid = b.dataset.p; }, shopby: b => { S.shopBy = b.dataset.s; try { localStorage.setItem('rb-shopby', S.shopBy); } catch {} render(); },
-  addmeal: b => pickMeal(b.dataset.d), unplan: b => { const p = S.plan.find(x => x.id === b.dataset.id); del('plan', p.id); toast('Removed, with its groceries', 'Undo', () => put('plan', p)); },
+  addmeal: b => pickMeal(b.dataset.d), unplan: b => { const p = S.plan.find(x => x.id === b.dataset.id); del('plan', p.id); toast('Removed, with its shopping list items', 'Undo', () => put('plan', p)); },
   wk: b => { const n = +b.dataset.n; S.wk = n ? S.wk + n : 0; render(); },
   sendphoto: () => phOpen(S.rid), phpick: () => $('p-pick').click(), phrm: b => { PH.files.splice(+b.dataset.i, 1); phDraw(); }, phcrop: b => phCrop(+b.dataset.i), phmode: b => { PH.swap = b.dataset.p; phDraw(); },
   recphoto: () => { $('recfile').dataset.id = S.rid; $('recfile').click(); },

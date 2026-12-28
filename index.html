@@ -43,7 +43,12 @@ textarea,input,.how{font-variant-ligatures:none}
 .bar button{border-color:currentColor}.bar .go{border-color:#fff;background:#fff;color:#b01218}
 nav.main{display:flex;gap:2px}nav.main a{color:inherit;text-decoration:none;font-weight:600;padding:10px 14px;border-radius:10px;text-align:center}
 nav.main a[aria-current]{background:var(--must);color:#2a1512}
-@media(max-width:760px){nav.main{position:fixed;z-index:5;inset:auto 0 0 0;background:var(--bg);border-top:1.5px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px))}nav.main a{flex:1;color:var(--ink)}.tagw{flex:1 0 100%}#tools>.grow{display:none}#sort{flex:1}body{padding-bottom:84px}.bar button{padding-inline:12px}}
+nav.main a{position:relative;white-space:nowrap}nav.main{align-items:center}nav.main .hm{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid currentColor;margin-right:6px}nav.main .hm svg{flex:none}
+#shopn:not([hidden]){display:inline-block;min-width:22px;margin-left:7px;padding:0 6px;border:1px solid #c4161c;border-radius:11px;background:#fff;color:#c4161c;font-size:14px;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+@media(max-width:760px){#shopn:not([hidden]){position:absolute;top:-9px;right:0;margin:0;background:#c4161c;border-color:#fff;color:#fff;font-size:13px}nav.main .hm{color:var(--hot);border-color:var(--hot);margin-right:2px}nav.main .hm[aria-current]{color:#2a1512}}@media(max-width:360px){nav.main .hm svg{display:none}}
+@media(min-width:761px){nav.main .hm{border-color:#fff}}
+@media(min-width:761px) and (max-width:940px){nav.main a{padding-inline:8px;font-size:16px}nav.main .hm{padding-inline:11px}#shopn:not([hidden]){margin-left:5px}}
+@media(max-width:760px){nav.main{position:fixed;z-index:5;inset:auto 0 0 0;background:var(--bg);border-top:1.5px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px))}nav.main a{flex:1 1 auto;color:var(--ink)}.tagw{flex:1 0 100%}#tools>.grow{display:none}#sort{flex:1}body{padding-bottom:84px}.bar button{padding-inline:12px}}
 #note{background:var(--ink);color:var(--bg);padding-block:10px;font-size:15px}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-top:14px}
 .tabs button{flex:none;border:0;border-radius:10px 10px 0 0;background:color-mix(in srgb,#000 24%,var(--band));color:#fff;font-size:16px}
@@ -55,7 +60,7 @@ nav.main a[aria-current]{background:var(--must);color:#2a1512}
 </style>
 <header class="top"><div class="wrap">
 <div class="bar"><h1><a href="#home">Recipe Box</a></h1>
-<nav class="main" aria-label="Main"><a href="#home">Home</a><a href="#recipes">Recipes</a><a href="#planner">Planner</a><a href="#groceries">Groceries</a><a href="#tips">Tips</a></nav>
+<nav class="main" aria-label="Main"><a class="hm" href="#home"><svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M10 1.8 1 9.6l1.3 1.5L3.5 10v8h5v-5h3v5h5v-8l1.2 1.1L19 9.6z"/></svg>Home</a><a href="#recipes">Recipes</a><a href="#planner">Planner</a><a href="#groceries">Shopping List<b id="shopn" hidden></b></a><a href="#tips">Tips</a></nav>
 <button class="go" id="addb" data-act="add">Add</button></div>
 </div></header>
 <div id="finder" class="band"><div class="wrap"><div class="find"><input id="q" type="search" placeholder="Search by name, ingredient or tag" aria-label="Search recipes" autocomplete="off"><div class="crowd" id="crowdbox"><label>Cooking for <input id="crowd" inputmode="numeric" placeholder="–" autocomplete="off"> people</label><button class="txt" data-act="nocrowd" id="crowdx" hidden>Reset sizes</button></div></div><div class="tabs" id="tabs"></div></div></div>
@@ -164,14 +169,14 @@ main{padding-block:22px 60px}
 .wp{list-style:none;padding:0;margin:14px 0}.wp li{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:6px 14px;align-items:center;border-bottom:1px solid var(--line);padding:12px 0}.wp li.off{grid-template-columns:minmax(0,1fr) auto}.wp .pic{border-radius:6px}.wp .name{display:block;font-size:18px;overflow-wrap:anywhere}.wp .wd{display:block;font-size:14px;font-weight:600;color:var(--hot);margin-bottom:2px}.wp small{display:block;font-size:14px;color:var(--soft);margin-top:2px}.wp small.ws{color:var(--ink)}.wb{display:flex;gap:4px}#box .foot{gap:8px}
 @media(max-width:560px){.wp li:not(.off){grid-template-columns:72px minmax(0,1fr)}.wp li:not(.off) .wb{grid-column:2}}
 </style>
-<section id="v-planner" hidden><div class="row"><h2 class="grow" id="wkname"></h2><button class="plan7" id="wpb" data-act="planweek" hidden>Plan My Week</button><button data-act="wk" data-n="-1" aria-label="Previous week">Back</button><button data-act="wk" data-n="0">This week</button><button data-act="wk" data-n="1" aria-label="Next week">Next</button><a class="open" href="#groceries">See grocery list</a></div><div class="week" id="week"></div></section>
+<section id="v-planner" hidden><div class="row"><h2 class="grow" id="wkname"></h2><button class="plan7" id="wpb" data-act="planweek" hidden>Plan My Week</button><button data-act="wk" data-n="-1" aria-label="Previous week">Back</button><button data-act="wk" data-n="0">This week</button><button data-act="wk" data-n="1" aria-label="Next week">Next</button><a class="open" href="#groceries">See shopping list</a></div><div class="week" id="week"></div></section>
 
 <style>
 .shop{columns:2;column-gap:44px;margin-top:22px}@media(max-width:760px){.shop{columns:1}}.aisle{break-inside:avoid;padding-bottom:22px}.aisle h3{padding-bottom:8px;border-bottom:3px double var(--hot);color:var(--hot)}
 .aisle h3 a{color:inherit;text-decoration:none}.aisle h3 a:hover{text-decoration:underline}.aisle h3 small{display:block;font:400 15px Jost,sans-serif;color:var(--soft);margin-top:4px}.gi{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);min-height:48px}.gi label{display:flex;gap:12px;flex:1;padding:9px 0;cursor:pointer;overflow-wrap:anywhere}.gi small{display:block;color:var(--soft);font-size:14px}.gi.done span{text-decoration:line-through;color:var(--soft)}.gi select{width:148px;flex:none;font-size:14px;min-height:36px;border-color:transparent;padding:4px;color:var(--soft);background:transparent}
 </style>
-<section id="v-groceries" hidden><div class="row"><h2 class="grow">Groceries</h2><button data-act="copylist">Copy list</button><button data-act="aisles">Arrange aisles</button><button data-act="cleardone">Clear checked</button></div>
-<form id="gform" class="row" style="margin-top:18px;flex-wrap:nowrap"><input id="gadd" placeholder="Add an item, like 2 lb chicken thighs" aria-label="Add grocery item" autocomplete="off"><button class="go">Add</button></form><div class="seg" id="shopby" style="margin-top:16px"><button data-act="shopby" data-s="meal">By meal</button><button data-act="shopby" data-s="aisle">By aisle</button></div><div id="shop" class="shop"></div><p id="gnone" class="soft" style="padding:24px 0">The list is empty. Plan a meal and its ingredients show up here, or type an item above.</p></section>
+<section id="v-groceries" hidden><div class="row"><h2 class="grow">Shopping List</h2><button data-act="copylist">Copy list</button><button data-act="aisles">Arrange aisles</button><button data-act="cleardone">Clear checked</button></div>
+<form id="gform" class="row" style="margin-top:18px;flex-wrap:nowrap"><input id="gadd" placeholder="Add an item, like 2 lb chicken thighs" aria-label="Add shopping list item" autocomplete="off"><button class="go">Add</button></form><div class="seg" id="shopby" style="margin-top:16px"><button data-act="shopby" data-s="meal">By meal</button><button data-act="shopby" data-s="aisle">By aisle</button></div><div id="shop" class="shop"></div><p id="gnone" class="soft" style="padding:24px 0">The list is empty. Plan a meal and its ingredients show up here, or type an item above.</p></section>
 
 <style>
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);margin-top:20px}@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
@@ -252,7 +257,7 @@ dialog .form{display:grid;gap:16px;margin-top:16px}.trio{display:grid;grid-templ
 .cbox b:is([data-h=n],[data-h=s],[data-h=e],[data-h=w])::after{width:14px;height:14px}.cbox.lock b:is([data-h=n],[data-h=s],[data-h=e],[data-h=w]){display:none}
 .crop .foot{margin-top:18px}
 </style>
-<link rel="stylesheet" href="glass.css?v=202612280046">
+<link rel="stylesheet" href="glass.css?v=202612280134">
 <style>.phopt{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}.phopt button{padding:5px 16px 5px 5px;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;min-height:62px}.phopt button:first-child{padding-left:16px}.phopt button[aria-pressed=true]{border-color:var(--hot);box-shadow:inset 0 0 0 1.5px var(--hot)}.phopt img{width:50px;height:50px;object-fit:cover;border-radius:10px}#p-list:empty{display:none}#p-list{margin:0}.mfile{width:96px;height:96px;border-radius:10px;background:var(--panel);padding:38px 8px 6px;font-size:13px;overflow:hidden;overflow-wrap:anywhere}</style>
-<script src="config.js?v=202612280046"></script><script src="core.js?v=202612280046"></script><script src="family.js?v=202612280046"></script><script src="app.js?v=202612280046"></script>
+<script src="config.js?v=202612280134"></script><script src="core.js?v=202612280134"></script><script src="family.js?v=202612280134"></script><script src="app.js?v=202612280134"></script>
 </body></html>
