@@ -603,7 +603,7 @@ function drawIdeas() {
   html($('match'), top.map(({r, got, need, sp}) => `<a class="idea" href="#recipe-${esc(r.id)}"><span class="name">${esc(r.title)}</span><small>${esc([r.folder, r.time].filter(Boolean).join(', '))}</small><span><b>Uses</b> ${esc(got.join(', '))}</span><span>${need.length || sp ? `<b>Still need</b> ${esc([...need.slice(0, 5), ...(need.length > 5 ? [`${need.length - 5} more`] : []), ...(sp ? [sp === 1 ? '1 spice' : sp + ' spices'] : [])].join(', '))}` : '<b>You have everything</b>'}</span></a>`).join(''));
   $('nomatch').hidden = M.length > 0; $('morem').hidden = M.length <= top.length;
   $('newideas').hidden = !sample; $('think').disabled = !!S.thinking; $('think').textContent = S.thinking ? 'Thinking…' : S.ideas.length ? 'Think up different ones' : 'Think up new recipes';
-  html($('fresh'), S.ideas.map((r, i) => `<details class="idea" ${r.saved ? 'open' : ''}><summary><span class="name">${esc(r.title)}</span><small>${esc([r.time, r.servings && 'serves ' + r.servings].filter(Boolean).join(', '))}</small><span>${esc(r.notes)}</span></summary><h3>Ingredients</h3><ul>${r.ingredients.map(l => `<li>${esc(l)}</li>`).join('')}</ul><h3>Steps</h3><ol>${r.steps.map(l => `<li>${esc(l)}</li>`).join('')}</ol>${r.saved ? `<a class="open" href="#recipe-${esc(r.saved)}">Open saved recipe</a>` : `<button class="go" data-act="keep" data-i="${i}">Save to Recipe Box</button>`}</details>`).join(''));
+  html($('fresh'), S.ideas.map((r, i) => `<details class="idea" ${r.saved ? 'open' : ''}><summary><span class="name">${esc(r.title)}</span><small>${esc([r.time, r.servings && 'serves ' + r.servings].filter(Boolean).join(', '))}</small><span>${esc(r.notes)}</span></summary><h3>Ingredients</h3><ul>${r.ingredients.map(l => `<li>${esc(l)}</li>`).join('')}</ul><h3>Steps</h3><ol>${r.steps.map(l => `<li>${esc(l)}</li>`).join('')}</ol>${r.saved ? `<a class="open" href="#recipe-${esc(r.saved)}">Open saved recipe</a>` : `<button class="go" data-act="keep" data-i="${i}">Save to RecipeBox</button>`}</details>`).join(''));
 }
 function aiParts() { $('aiRow').hidden = !sample; document.querySelectorAll('.snap').forEach(b => b.hidden = !Family.fridgeOn); $('webno').hidden = webOK; $('webform').hidden = !webOK; render(); }
 const aiFail = e => { if (OFF.includes(e?.code)) { sample = null; aiParts(); return toast('Claude isn’t available here, so type your ingredients instead.'); } toast(MSG[e?.code] || MSG.upstream_error); };
@@ -833,7 +833,7 @@ const A = {
   keep: async b => {
     const r = S.ideas[+b.dataset.i], id = uid(), by = myName();
     if (!by) { // asked once, then remembered
-      box(`<h2>Who’s Adding This?</h2><form class="form" id="whoform"><div class="who">${whoHtml('k', 'First name')}</div><div class="foot"><button class="go">Save to Recipe Box</button><button type="button" data-act="close">Cancel</button></div></form>`);
+      box(`<h2>Who’s Adding This?</h2><form class="form" id="whoform"><div class="who">${whoHtml('k', 'First name')}</div><div class="foot"><button class="go">Save to RecipeBox</button><button type="button" data-act="close">Cancel</button></div></form>`);
       $('whoform').onsubmit = e => { e.preventDefault(); const n = whoRead('k'); if (!n) return whoMiss('k'); keepName(n); $('box').close(); A.keep(b); }; return;
     }
     b.disabled = true; if (await put('recipes', {...r, photos: [], fav: false, created: Date.now(), by, id, source: 'Idea from Claude'})) { r.saved = id; render(); toast(`Saved ${r.title}`); }
