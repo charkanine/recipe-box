@@ -1,0 +1,15 @@
+/* Old cookbook texture (2026-12-28): aged paper behind the pages and slightly worn ink on the red.
+   It sits under the glass. The ingredients box stays plain, with only softly toned edges; steps sit on the paper.
+   To turn it off, remove this file's <link> from index.html. To turn it down, make --grain or --wornsize larger. */
+:root{--bg:light-dark(#fffbf2,#241010);--paper:url(paper.webp);--worn:url(worn.webp);--grain:384px;--wornsize:384px;--age:light-dark(#c98d3a24,#00000038)}
+@media not print{
+/* the page and pop-outs that fill the screen */
+body,#cook{background-image:var(--paper);background-size:var(--grain)}
+/* red ink: the banner, the search band, cooking mode and the Tips card */
+.top,.ckb{background-image:linear-gradient(180deg,#ffffff1c,#ffffff00 55%),var(--worn);background-size:auto,var(--wornsize)}
+.band{background-image:var(--worn);background-size:var(--wornsize);background-position:0 -120px}
+.cat.tipt{background-image:linear-gradient(180deg,#ffffff24,#ffffff00 60%),var(--worn);background-size:auto,var(--wornsize)}
+/* recipe page: toned toward the edges, like paper that has sat on a shelf */
+.page{box-shadow:inset 0 0 46px var(--age)}
+}
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){:root{--paper:none;--worn:none;--age:transparent}}
