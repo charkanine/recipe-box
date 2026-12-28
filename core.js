@@ -160,6 +160,12 @@ const Core = (() => {
   }
   const arr = v => (Array.isArray(v) ? v : typeof v === 'string' ? v.split('\n') : []).map(x => typeof x === 'string' ? x.trim() : x && typeof x === 'object' ? String(x.text || x.name || '').trim() : String(x)).filter(Boolean);
   const str = v => v == null ? '' : Array.isArray(v) ? v.map(str).filter(Boolean).join(', ') : typeof v === 'object' ? str(v.name || v.text || v.url || '') : String(v).trim();
+  // Who added a recipe is kept as a first name and last initial only, because the app is shared.
+  const who = (first, last = '') => {
+    const W = str(first).replace(/[^\p{L}\p{M}'’ -]/gu, ' ').split(/\s+/).filter(Boolean); let i = (str(last).match(/\p{L}/u) || [''])[0].toUpperCase();
+    if (W.length > 1 && (!i || W.at(-1)[0].toUpperCase() === i)) i = W.pop()[0].toUpperCase(); // a last name typed in the first box
+    const f = W.slice(0, 2).map(w => w[0].toUpperCase() + w.slice(1)).join(' ').slice(0, 30); return f && i ? `${f} ${i}.` : '';
+  };
   const norm = o => ({title: (str(o.title || o.name) || 'Untitled recipe').slice(0, 200), servings: str(o.servings).slice(0, 80), time: str(o.time).slice(0, 120), source: str(o.source).slice(0, 500), folder: str(o.folder).slice(0, 60), tags: [...new Set(arr(typeof o.tags === 'string' ? o.tags.split(',') : o.tags).map(t => t.replace(/^#/, '').toLowerCase().slice(0, 40)))].slice(0, 20), ingredients: arr(o.ingredients).slice(0, 300), steps: arr(o.steps).slice(0, 300), est: o.est === true, variantOf: str(o.variantOf).slice(0, 80), variant: str(o.variant).slice(0, 60), notes: (typeof o.notes === 'string' ? o.notes : arr(o.notes).join('\n')).slice(0, 20000)});
   const dur = s => { const m = String(s || '').match(/^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/); return m && (m[1] || m[2] || m[3]) ? [m[1] && m[1] + ' days', m[2] && m[2] + ' hr', m[3] && m[3] + ' min'].filter(Boolean).join(' ') : str(s); };
   function jsonld(v) {
@@ -202,6 +208,6 @@ const Core = (() => {
       return (caps || (core.length > 3 && w === w.toUpperCase()) ? low : w).replace(/(^[^\p{L}\p{N}]*|[-–/])(\p{Ll})/gu, (_, a, b) => a + b.toUpperCase());
     }).join(' ');
   }
-  return {headline, toNum, fmt, scale, serves, item, sum, show, key, AISLES, aisle, split, parse, norm, jsonld, html, htmlText, csv, QTY};
+  return {headline, toNum, fmt, scale, serves, item, sum, show, key, AISLES, aisle, split, parse, who, norm, jsonld, html, htmlText, csv, QTY};
 })();
 if (typeof module !== 'undefined') module.exports = Core;

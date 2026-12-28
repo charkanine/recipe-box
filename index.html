@@ -204,7 +204,7 @@ main{padding-block:22px 60px}
 <label class="f" id="m-web">Link to the recipe<input id="m-link" inputmode="url" placeholder="https://" autocomplete="off" autocapitalize="off"></label>
 <div id="m-files"><button type="button" class="drop" id="m-drop" data-act="pick"><strong id="dropt"></strong><span id="drops"></span></button><input type="file" id="m-pick" multiple hidden><div class="ph" id="m-list" style="margin-top:12px"></div></div>
 <label class="f" id="m-text">Paste the recipe<textarea id="m-paste" rows="9"></textarea></label>
-<label class="f">Your name<input id="m-from" autocomplete="given-name" maxlength="80"></label>
+<div class="who" id="m-who"></div>
 <label class="f">Note for Ryan (optional)<textarea id="m-msg" rows="2" maxlength="2000"></textarea></label>
 <input id="m-site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
 <div><button class="go" id="m-send">Send to Ryan</button><p class="soft" style="margin-top:12px">Ryan looks it over, then adds it to the cookbook.</p></div>
@@ -234,6 +234,7 @@ dialog .form{display:grid;gap:16px;margin-top:16px}.trio{display:grid;grid-templ
 .ckb{display:flex;gap:10px;padding:14px max(16px,4vw);align-items:center}.ckb{background:var(--band);color:#fff}.ckb strong{font:700 24px/1.1 var(--script)}.ckb button{border-color:currentColor;min-height:52px}.ckb .go{flex:1;border-color:#fff;background:#fff;color:#b01218;font-size:19px}
 #timers{position:fixed;z-index:20;right:14px;top:84px;left:auto;display:grid;gap:8px;border:0;padding:0;margin:0;bottom:auto;background:none;color:inherit;overflow:visible}#timers button{background:var(--ink);color:var(--bg);font-variant-numeric:tabular-nums;border-color:var(--bg)}#cook #timers{top:auto;bottom:96px}#timers .up{background:var(--hot);color:var(--onhot)}
 #toast{position:fixed;z-index:30;left:50%;translate:-50% 0;bottom:92px;margin:0;border:0;background:var(--ink);color:var(--bg);padding:8px 8px 8px 18px;border-radius:8px;max-width:calc(100vw - 24px);width:max-content;inset-block-start:auto;inset-inline-end:auto}#toast button{color:inherit;border:0;text-decoration:underline}#toast .row{flex-wrap:nowrap;min-height:44px;padding-right:10px}
+.by{margin-top:6px;color:var(--soft);font-size:14px}.who{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px;max-width:460px}.who[hidden]{display:none}.dr .who,#w-who{margin-top:14px}#w-last,#e-last,#k-last,#m-last,#p-last{text-align:center}
 .pickl{list-style:none;padding:0;margin:12px 0}.pickl button{width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 4px}
 .zoom{padding:0;width:auto;max-width:96vw;background:none}.zoom img{display:block;max-width:96vw;max-height:92dvh;border-radius:10px}
 </style>
@@ -246,9 +247,10 @@ dialog .form{display:grid;gap:16px;margin-top:16px}.trio{display:grid;grid-templ
 <label class="f">Steps, one per line<textarea id="e-steps" rows="8"></textarea></label>
 <label class="f">Tags, separated by commas<input id="e-tags" placeholder="weeknight, vegetarian" autocomplete="off"></label>
 <div hidden class="trio" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))"><label class="f">Version of another recipe (optional)<input id="e-vof" list="mainlist" placeholder="Pick the main recipe" autocomplete="off"></label><label class="f">Name for this version<input id="e-variant" placeholder="Dairy-free" autocomplete="off"></label></div><datalist id="mainlist"></datalist>
+<div class="who" id="e-who"></div>
 <label class="f">Notes<textarea id="e-notes" rows="3"></textarea></label>
 <label class="f">Source or link<input id="e-source" autocomplete="off"></label>
-<div class="two" style="margin-top:0"><label class="f">Your name<input id="e-from" autocomplete="given-name" maxlength="80"></label><label class="f">Note for Ryan (optional)<input id="e-msg" autocomplete="off" maxlength="2000"></label></div>
+<label class="f">Note for Ryan (optional)<input id="e-msg" autocomplete="off" maxlength="2000"></label>
 <input id="e-site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
 <div class="foot"><button class="go" id="esave">Send to Ryan</button><button type="button" data-act="close">Cancel</button></div></form></dialog>
 <dialog id="box"></dialog><dialog id="cook"></dialog><dialog id="zoom" class="zoom" data-act="close"></dialog>
