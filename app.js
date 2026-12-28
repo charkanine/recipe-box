@@ -187,6 +187,12 @@ function drawHome() {
   html($('homeall'), `<button data-act="cat" data-f="">All ${tops.length} recipes</button>${fav ? `<button data-act="cat" data-f="*">Favorites</button>` : ''}`);
   html($('cats'), [...folders().map(f => [f, tops.filter(r => r.folder === f).length]), ...(un ? [['-', un]] : [])].filter(x => x[1]).map(([f, c]) => `<button class="cat" data-act="cat" data-f="${esc(f)}" style="--t:${tint(f)}"><span class="pic star8">${folderArt(f)}</span><span class="ct"><span class="name">${esc(f === '-' ? 'Unsorted' : f)}</span><small>${c === 1 ? '1 recipe' : c + ' recipes'}</small></span></button>`).join('') + (tn ? `<button class="cat tipt" data-act="totips" style="--t:#f3bd3a"><span class="pic star8">${ART.tools}</span><span class="ct"><span class="name">Kitchen Tips</span><small>Temperatures, times and swaps</small></span></button>` : ''));
 }
+// Tiles or a compact list. The choice stays on this device.
+function setLook(v) {
+  $('grid').classList.toggle('list', v === 'list');
+  document.querySelectorAll('.look button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === v));
+}
+try { setLook(localStorage.getItem('rb-look') === 'list' ? 'list' : 'tiles'); } catch {}
 function drawList() {
   const n = S.recipes.length; $('tools').hidden = !n;
   const kids = {}, tops = meals().filter(r => { const p = parentOf(r); if (p) (kids[p.id] ||= []).push(r); return !p; }), all = r => [r, ...(kids[r.id] || [])];
@@ -200,7 +206,7 @@ function drawList() {
   const w = S.q.toLowerCase().split(/\s+/).filter(Boolean);
   const out = inF.filter(r => (!S.tag || all(r).some(x => x.tags.includes(S.tag))) && (!w.length || (h => w.every(x => h.includes(x)))(all(r).map(x => [x.title, x.variant, x.folder, x.tags.join(' '), x.ingredients.join(' '), x.notes].join(' ')).join(' ').toLowerCase())));
   out.sort(S.sort === 'az' ? (a, b) => a.title.localeCompare(b.title) : (a, b) => b.created - a.created);
-  html($('grid'), out.map(r => { const p = r.photos[0] && pid(r.photos[0]), v = kids[r.id]?.length, n = r.ingredients.length && baseN(r), k = sizeOf(r), made = n ? madeOf(r, k) : ''; return `<div class="card" style="--t:${tint(r.folder)}"><a class="cl" href="#recipe-${esc(r.id)}"><div class="pic star8">${p ? `<img loading="lazy" alt="" src="${esc(p)}">` : art(r)}${all(r).some(x => x.fav) ? '<span class="star" aria-label="Favorite">★</span>' : ''}${v ? `<span class="vers">${v + 1} versions</span>` : ''}</div><div class="t"><div class="name">${esc(r.title)}</div><small>${esc([r.folder, r.time].filter(Boolean).join(', '))}</small></div></a>${n ? `<div class="cs ${k !== 1 ? 'on' : ''}"><button data-act="csize" data-id="${esc(r.id)}" data-n="-1" aria-label="Make less ${esc(r.title)}" ${n * k <= stepOf(r) ? 'disabled' : ''}>−</button><span aria-live="polite">${esc(made)}</span><button data-act="csize" data-id="${esc(r.id)}" data-n="1" aria-label="Make more ${esc(r.title)}">+</button></div>` : ''}</div>`; }).join(''));
+  html($('grid'), out.map(r => { const p = r.photos[0] && pid(r.photos[0]), v = kids[r.id]?.length, n = r.ingredients.length && baseN(r), k = sizeOf(r), made = n ? madeOf(r, k) : ''; return `<div class="card" style="--t:${tint(r.folder)}"><a class="cl" href="#recipe-${esc(r.id)}"><div class="pic star8">${p ? `<img loading="lazy" alt="" src="${esc(p)}">` : art(r)}${all(r).some(x => x.fav) ? '<span class="star" aria-label="Favorite">★</span>' : ''}${v ? `<span class="vers">${v + 1} versions</span>` : ''}</div><div class="t"><div class="name">${esc(r.title)}</div><small>${esc([r.folder, r.time].filter(Boolean).join(', '))}${v ? `<span class="lv">${r.folder || r.time ? ', ' : ''}${v + 1} versions</span>` : ''}</small></div></a>${n ? `<div class="cs ${k !== 1 ? 'on' : ''}"><button data-act="csize" data-id="${esc(r.id)}" data-n="-1" aria-label="Make less ${esc(r.title)}" ${n * k <= stepOf(r) ? 'disabled' : ''}>−</button><span aria-live="polite">${esc(made)}</span><button data-act="csize" data-id="${esc(r.id)}" data-n="1" aria-label="Make more ${esc(r.title)}">+</button></div>` : ''}</div>`; }).join(''));
   $('crowdx').hidden = !S.crowd && !Object.keys(S.size).length; if (document.activeElement !== $('crowd')) $('crowd').value = S.crowd || '';
   $('none').hidden = !n || out.length > 0;
 }
@@ -642,6 +648,7 @@ const A = {
     on ? toast('Planned. Now check off what you have.') : toast('Added, with its shopping list items', 'Check off what I have', () => { S.rid = r.id; S.pid = m.id; S.k = m.k; location.hash = 'recipe-' + r.id; });
   },
   openplan: b => { S.rid = b.dataset.id; S.k = +b.dataset.k; S.pid = b.dataset.p; }, shopby: b => { S.shopBy = b.dataset.s; try { localStorage.setItem('rb-shopby', S.shopBy); } catch {} render(); },
+  look: b => { setLook(b.dataset.l); try { localStorage.setItem('rb-look', b.dataset.l); } catch {} },
   addmeal: b => pickMeal(b.dataset.d), unplan: b => { const p = S.plan.find(x => x.id === b.dataset.id); del('plan', p.id); toast('Removed, with its shopping list items', 'Undo', () => put('plan', p)); },
   wk: b => { const n = +b.dataset.n; S.wk = n ? S.wk + n : 0; render(); },
   sendphoto: () => phOpen(S.rid), phpick: () => $('p-pick').click(), phrm: b => { PH.files.splice(+b.dataset.i, 1); phDraw(); }, phcrop: b => phCrop(+b.dataset.i), phmode: b => { PH.swap = b.dataset.p; phDraw(); },
