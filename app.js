@@ -78,7 +78,7 @@ async function boot() {
   for (const kind of ['recipes', 'plan', 'groc']) db.collection(NAMES[kind]).onSnapshot(s => {
     S[kind] = s.docs.map(d => pend[kind + '/' + d.id] || ({...d.data(), id: d.id}));
     for (const [k, o] of Object.entries(pend)) if (k.startsWith(kind + '/') && !S[kind].includes(o)) S[kind].push(o);
-    if (kind === 'recipes') { S.recipes = S.recipes.map(r => ({...C.norm(r), photos: Array.isArray(r.photos) ? r.photos.map(String) : [], fav: !!r.fav, created: +r.created || 0, id: r.id})); if (!s.metadata.fromCache) { clearTimeout(t); note(''); S.ready = true; } else if (s.docs.length) S.ready = true; }
+    if (kind === 'recipes') { S.recipes = S.recipes.map(r => ({...C.norm(r), photos: Array.isArray(r.photos) ? r.photos.map(String) : [], fav: !!r.fav, created: +r.created || 0, by: C.who(r.by), id: r.id})); if (!s.metadata.fromCache) { clearTimeout(t); note(''); S.ready = true; } else if (s.docs.length) S.ready = true; }
     render();
   }, gone);
   db.doc('settings/main').onSnapshot(s => { const d = s.data() || {}; S.meta = {folders: Array.isArray(d.folders) ? d.folders.map(String) : [], aisles: Array.isArray(d.aisles) && d.aisles.length ? [...new Set([...d.aisles.map(String), ...C.AISLES])] : C.AISLES, learned: {...(d.learned || {})}}; render(); }, () => {});
@@ -316,11 +316,12 @@ function drawTips() {
 function drawTip(r, v) {
   const P = tipParts(r), link = /^https:\/\/\S+$/.test(r.source);
   html(v, `<div class="row"><button data-act="back">Back</button><span class="grow"></span><button data-act="editr">Suggest a change</button><button data-act="copyr">Copy</button></div>
-  <h2 style="margin-top:22px">${esc(r.title)}</h2>${P[0] && !P[0].name ? `<div class="tipi">${P[0].lines.map(tipRow).join('')}</div>` : ''}
+  <h2 style="margin-top:22px">${esc(r.title)}</h2>${byLine(r)}${P[0] && !P[0].name ? `<div class="tipi">${P[0].lines.map(tipRow).join('')}</div>` : ''}
   <div class="tipb">${P.filter(p => p.name).map(p => `<section><h3>${esc(p.name)}</h3>${p.extra ? `<p class="soft">${esc(p.extra.charAt(0).toUpperCase() + p.extra.slice(1))}</p>` : ''}${p.lines.map(tipRow).join('')}</section>`).join('')}</div>
   ${r.ingredients.length ? `<h3 style="margin-top:20px">You Need</h3><ul>${r.ingredients.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${r.steps.length ? `<ol class="steps" style="margin-top:22px">${r.steps.map(s => `<li>${stepHtml(s)}</li>`).join('')}</ol>` : ''}
   ${r.photos.length ? `<div class="shots">${r.photos.map(p => `<img alt="Original picture for ${esc(r.title)}" src="${esc(pid(p))}" data-act="zoom">`).join('')}</div>` : ''}${r.source ? `<p class="soft" style="margin-top:20px;overflow-wrap:anywhere">Source: ${link ? `<a href="${esc(r.source)}" target="_blank" rel="noopener" style="color:var(--hot)">${esc(r.source.replace(/^https:\/\/(www\.)?/, '').split('/')[0])}</a>` : esc(r.source)}</p>` : ''}`);
 }
+const byLine = r => r.by ? `<p class="by">Added by ${esc(r.by)}</p>` : '';
 function drawRecipe() {
   const r = byId(S.rid), v = $('v-recipe');
   if (!r) { html(v, S.ready ? '<h2>That recipe isn’t here</h2><p style="margin-top:12px"><a href="#recipes">Back to all recipes</a></p>' : '<p class="soft">Opening…</p>'); return; }
@@ -328,7 +329,7 @@ function drawRecipe() {
   const p = r.ingredients.length ? mealNow() : null; if (p) S.k = +p.k || 1; else S.k ||= sizeOf(r);
   const link = /^https:\/\/\S+$/.test(r.source), n = C.serves(r.servings), fam = familyOf(r);
   html(v, `<div class="row"><button data-act="back">Back</button><span class="grow"></span><button data-act="fav">${r.fav ? '★ Favorite' : '☆ Favorite'}</button><button data-act="editr">Suggest a change</button><button data-act="sharer">Share</button><button data-act="copyr">Copy</button></div>
-  <h2 style="margin-top:22px">${esc(r.title)}</h2><p class="soft" style="margin-top:8px">${esc([r.folder, r.time, madeOf(r) || r.servings].filter(Boolean).join(' · '))}</p>
+  <h2 style="margin-top:22px">${esc(r.title)}</h2>${byLine(r)}<p class="soft" style="margin-top:8px">${esc([r.folder, r.time, madeOf(r) || r.servings].filter(Boolean).join(' · '))}</p>
   ${fam.length > 1 ? `<nav class="fam" aria-label="Versions of this recipe">${fam.map(x => `<a href="#recipe-${esc(x.id)}" ${x === r ? 'aria-current="page"' : ''}>${esc(x.variant || x.title)}</a>`).join('')}</nav>` : ''}
   ${r.photos.length ? `<div class="shotw"><div class="shots">${r.photos.map(p => `<img alt="Photo of ${esc(r.title)}" src="${esc(pid(p))}" data-act="zoom">`).join('')}</div><button class="onpic" data-act="sendphoto">${CAM}<span>Update photo</span></button></div>` : `<button class="addpic" data-act="sendphoto">${CAM}<span>Add a photo</span></button>`}
   <div class="row" style="margin-top:18px">${link && !r.ingredients.length && !r.steps.length ? `<a class="open" href="${esc(r.source)}">Open the recipe page</a>` : ''}${r.steps.length ? '<button class="go" data-act="cook">Start cooking</button>' : ''}<button data-act="planr">Add to planner</button>${r.ingredients.length && !p ? '<button data-act="shopr">Add to shopping list</button>' : ''}</div>
@@ -490,12 +491,21 @@ Reply with only JSON: {"recipes":[{"title":"Headline Case","servings":"4","time"
 
 // ---------- dialogs ----------
 const box = h => { $('box').innerHTML = h; $('box').open || $('box').showModal(); };
+// Who added a recipe: a first name and last initial, remembered on this device so it's typed once.
+const NOWHO = 'Add a first name and last initial, so we know who added it.';
+const whoHtml = (p, said) => `<label class="f">${said}<input id="${p}-first" autocomplete="given-name" autocapitalize="words" maxlength="40"></label><label class="f">Last initial<input id="${p}-last" autocomplete="off" autocapitalize="characters" maxlength="1"></label>`;
+const whoFill = (p, name) => { const m = /^(.*\S)\s+(\p{L})\.?$/u.exec(name || ''); $(p + '-first').value = m ? m[1] : name || ''; $(p + '-last').value = m ? m[2] : ''; };
+const whoRead = p => C.who($(p + '-first').value, $(p + '-last').value), whoBlank = p => !($(p + '-first').value + $(p + '-last').value).trim();
+const whoMiss = p => { const el = $(p + ($(p + '-first').value.trim() ? '-last' : '-first')); el.focus(); el.scrollIntoView({block: 'center'}); toast(NOWHO); };
+const myName = () => { try { return localStorage.getItem('rb-who') || ''; } catch { return ''; } }, keepName = n => { try { localStorage.setItem('rb-who', n); } catch {} };
+$('e-who').innerHTML = whoHtml('e', 'Your first name');
 function openEdit(r, back) {
   S.edit = {id: r?.id || null, photos: (r?.photos || []).map(p => ({id: p})), base: r || null};
-  $('eh').textContent = r ? 'Suggest a Change' : 'Send a Recipe'; $('e-from').value = Family.name(); $('e-msg').value = '';
+  $('eh').textContent = r ? 'Suggest a Change' : 'Send a Recipe'; $('e-msg').value = '';
   const v = back || {title: r?.title, folder: r?.folder ?? (['*', '-'].includes(S.folder) ? '' : S.folder), servings: r?.servings, time: r?.time, source: r?.source, tags: r?.tags.join(', '), ingredients: r?.ingredients.join('\n'), steps: r?.steps.join('\n'), notes: r?.notes, variant: r?.variant, vof: r && parentOf(r)?.title};
   $('mainlist').innerHTML = S.recipes.filter(x => !x.variantOf && x.id !== r?.id).map(x => `<option value="${esc(x.title)}">`).join('');
   for (const k of ['title', 'folder', 'servings', 'time', 'source', 'tags', 'ingredients', 'steps', 'notes', 'vof', 'variant']) $('e-' + k).value = v[k] || '';
+  whoFill('e', Family.name());
   drawPhotos(); $('edit').showModal(); $('edit').scrollTop = 0;
 }
 const formVals = () => Object.fromEntries(['title', 'folder', 'servings', 'time', 'source', 'tags', 'ingredients', 'steps', 'notes', 'vof', 'variant'].map(k => [k, $('e-' + k).value]));
@@ -592,7 +602,7 @@ async function prepare(j) { // fills j.text / j.imgs / j.done(recipes)
   if (n.endsWith('.pdf') || f.type === 'application/pdf') { const p = await readPdf(f); j.text = p.pages.join('\n\f\n').trim(); j.pdf = p.pages; j.pics = p.pics; if (p.scans.length && j.text.length < 120) { j.imgs = p.scans; j.text = ''; } else if (!j.text) throw Error('This PDF has no readable text. Try it in smaller pieces, up to 8 pages each.'); return; }
   if (n.endsWith('.docx')) { await lib(CDN + 'jszip/3.10.1/jszip.min.js'); const x = await (await JSZip.loadAsync(f)).file('word/document.xml')?.async('string'); if (!x) throw Error('This Word file couldn’t be opened.'); const d = new DOMParser().parseFromString(x, 'text/xml'); j.text = [...d.getElementsByTagName('w:p')].map(p => [...p.getElementsByTagName('w:t')].map(t => t.textContent).join('')).join('\n'); return; }
   const t = await f.text();
-  if (n.endsWith('.json')) { let v; try { v = JSON.parse(t); } catch { throw Error('This JSON file is damaged.'); } j.recipes = v.app === 'recipe-box' && Array.isArray(v.recipes) ? v.recipes.map(r => ({...C.norm(r), oid: r.id || '', keep: Array.isArray(r.photos) ? r.photos.map(String) : [], fav: !!r.fav})) : C.jsonld(v); if (!j.recipes.length) { const a = Array.isArray(v) ? v : v.recipes; j.recipes = Array.isArray(a) ? a.filter(x => x && (x.title || x.name)).map(x => C.norm({...x, steps: x.steps || x.directions || x.instructions})) : []; } if (!j.recipes.length) throw Error('No recipes found in this file.'); return; }
+  if (n.endsWith('.json')) { let v; try { v = JSON.parse(t); } catch { throw Error('This JSON file is damaged.'); } j.recipes = v.app === 'recipe-box' && Array.isArray(v.recipes) ? v.recipes.map(r => ({...C.norm(r), oid: r.id || '', keep: Array.isArray(r.photos) ? r.photos.map(String) : [], fav: !!r.fav, by: C.who(r.by)})) : C.jsonld(v); if (!j.recipes.length) { const a = Array.isArray(v) ? v : v.recipes; j.recipes = Array.isArray(a) ? a.filter(x => x && (x.title || x.name)).map(x => C.norm({...x, steps: x.steps || x.directions || x.instructions})) : []; } if (!j.recipes.length) throw Error('No recipes found in this file.'); return; }
   if (n.endsWith('.csv')) { j.recipes = C.csv(t); if (!j.recipes) throw Error('This CSV needs a column called Title or Name.'); return; }
   if (n.endsWith('.enex')) { const d = new DOMParser().parseFromString(t, 'text/xml'); j.text = [...d.querySelectorAll('note')].map(x => x.querySelector('title')?.textContent + '\n' + C.htmlText(x.querySelector('content')?.textContent || '')).join('\n---\n'); return; }
   if (/\.html?$/.test(n)) { const r = C.html(t); r.recipes ? j.recipes = r.recipes : j.text = r.text; return; }
@@ -645,17 +655,20 @@ const openD = new Set();
 function drawDrafts() {
   const D = S.drafts, on = D.filter(d => d.on).length, act = document.activeElement?.id, el = $('drafts');
   if (act && el.contains(document.activeElement) && /TEXTAREA|INPUT/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox') { S.redraw = true; return; } S.redraw = false;
-  el.innerHTML = D.length ? `<h2 style="margin-top:34px;font-size:30px">Check before saving</h2>` + D.map(d => { const f = (k, l, r) => `<label class="f">${l}${r ? `<textarea id="d-${k}-${d.id}" rows="${r}" data-d="${d.id}" data-k="${k}">${esc(Array.isArray(d[k]) ? d[k].join('\n') : d[k])}</textarea>` : `<input id="d-${k}-${d.id}" data-d="${d.id}" data-k="${k}" ${k === 'folder' ? 'list="folderlist"' : ''} autocomplete="off" value="${esc(Array.isArray(d[k]) ? d[k].join(', ') : d[k])}">`}</label>`; d.url ||= d.blobs?.[0] ? URL.createObjectURL(d.blobs[0]) : '';
+  const ask = D.some(d => d.on && !d.by), name = $('w-first') ? [$('w-first').value, $('w-last').value] : null; // what's typed there survives a redraw
+  el.innerHTML = D.length ? `<h2 style="margin-top:34px;font-size:30px">Check before saving</h2><div class="who" id="w-who" ${ask ? '' : 'hidden'}>${whoHtml('w', 'Added by (first name)')}</div>` + D.map(d => { const f = (k, l, r) => `<label class="f">${l}${r ? `<textarea id="d-${k}-${d.id}" rows="${r}" data-d="${d.id}" data-k="${k}">${esc(Array.isArray(d[k]) ? d[k].join('\n') : d[k])}</textarea>` : `<input id="d-${k}-${d.id}" data-d="${d.id}" data-k="${k}" ${k === 'folder' ? 'list="folderlist"' : ''} autocomplete="off" value="${esc(Array.isArray(d[k]) ? d[k].join(', ') : d[k])}">`}</label>`; d.url ||= d.blobs?.[0] ? URL.createObjectURL(d.blobs[0]) : '';
     return `<div class="dr"><div class="hd"><input type="checkbox" id="on-${d.id}" data-on="${d.id}" ${d.on ? 'checked' : ''} aria-label="Save ${esc(d.title)}">${d.url ? `<img alt="" src="${d.url}">` : ''}<div class="grow"><div class="name" style="font-size:19px;overflow-wrap:anywhere">${esc(d.title)}</div><small class="soft" style="font-size:14px">${d.dup ? 'You already have one with this name. ' : ''}${d.photoOnly ? 'Saved as a photo' : `${d.ingredients.length} ingredient${d.ingredients.length === 1 ? '' : 's'}, ${d.steps.length} step${d.steps.length === 1 ? '' : 's'}`}${!d.photoOnly && (!d.ingredients.length || !d.steps.length) ? '. Worth a look' : ''}</small></div></div>
     <details data-det="${d.id}" ${openD.has(d.id) ? 'open' : ''}><summary>Look over and edit</summary><div class="two">${f('title', 'Name')}${f('folder', 'Folder')}${f('ingredients', 'Ingredients', 9)}${f('steps', 'Steps', 9)}${f('servings', 'Servings')}${f('time', 'Time')}${f('tags', 'Tags')}${f('source', 'Source')}${f('notes', 'Notes', 3)}</div>${d.blobs?.length ? `<label class="row" style="margin-top:12px"><input type="checkbox" id="kp-${d.id}" data-kp="${d.id}" ${d.nophoto ? '' : 'checked'}>Keep the picture${d.blobs.length > 1 ? 's' : ''} with it</label>` : ''}</details></div>`; }).join('') + `<div class="savebar row"><span class="grow" id="svmsg">${on} of ${D.length} selected</span><button data-act="tossdrafts" style="border-color:currentColor">Discard all</button><button class="go" data-act="savedrafts" ${on ? '' : 'disabled'}>Save ${on === 1 ? '1 recipe' : on + ' recipes'}</button></div>` : '';
+  if (D.length) name ? [$('w-first').value, $('w-last').value] = name : whoFill('w', myName());
 }
 async function saveDrafts(b) {
-  b.disabled = true; const L = S.drafts.filter(d => d.on); let n = 0, lost = 0; const ids = {}; for (const d of L) if (d.oid) ids[d.oid] = uid();
+  const L = S.drafts.filter(d => d.on), by = whoRead('w'); if (L.some(d => !d.by)) { if (!by) return whoMiss('w'); keepName(by); }
+  b.disabled = true; let n = 0, lost = 0; const ids = {}; for (const d of L) if (d.oid) ids[d.oid] = uid();
   for (const d of L) {
     $('svmsg').textContent = `Saving ${n + 1} of ${L.length}`; const photos = [...(d.keep || [])];
     if (!d.nophoto) for (const p of d.blobs || []) try { photos.push(await upload(p)); } catch { lost++; }
     if (d.photoOnly && !photos.length) { b.disabled = false; drawDrafts(); return toast('The photo couldn’t be saved, so this recipe was left here.'); }
-    if (!await put('recipes', {...C.norm(d), photos, fav: !!d.fav, created: Date.now() + n, variantOf: ids[d.variantOf] || (byId(d.variantOf) ? d.variantOf : ''), id: ids[d.oid] || uid()})) { drawDrafts(); return; }
+    if (!await put('recipes', {...C.norm(d), photos, fav: !!d.fav, by: d.by || by, created: Date.now() + n, variantOf: ids[d.variantOf] || (byId(d.variantOf) ? d.variantOf : ''), id: ids[d.oid] || uid()})) { drawDrafts(); return; }
     n++; S.drafts.splice(S.drafts.indexOf(d), 1);
   }
   drawDrafts(); toast(`Saved ${n === 1 ? '1 recipe' : n + ' recipes'}${lost ? `, but ${lost} photo${lost > 1 ? 's' : ''} didn’t save` : ''}.`);
@@ -666,7 +679,7 @@ const DROP = {file: ['Drop files here, or tap to choose', 'PDF, Word, text, web 
 function setSrc(v) { // '' is the "where is it coming from?" screen
   const was = S.src; S.src = ['web', 'photo', 'file', 'text'].includes(v) ? v : ''; if (S.src !== was) { OUT.files = []; OUT.id = ''; drawMat(); }
   $('addhome').hidden = !!S.src; $('addstep').hidden = !S.src; if (!S.src) return;
-  $('addt').textContent = {web: 'Send a Website', photo: 'Send a Photo', file: 'Send a PDF or File', text: 'Paste a Recipe'}[S.src]; $('m-web').hidden = S.src !== 'web'; $('m-text').hidden = S.src !== 'text'; $('m-files').hidden = !['photo', 'file'].includes(S.src); $('m-from').value ||= Family.name();
+  $('addt').textContent = {web: 'Send a Website', photo: 'Send a Photo', file: 'Send a PDF or File', text: 'Paste a Recipe'}[S.src]; $('m-web').hidden = S.src !== 'web'; $('m-text').hidden = S.src !== 'text'; $('m-files').hidden = !['photo', 'file'].includes(S.src); if (whoBlank('m')) whoFill('m', Family.name());
   $('dropt').textContent = S.src === 'photo' ? 'Take or choose photos' : 'Choose files'; $('drops').textContent = S.src === 'photo' ? 'Recipe cards, cookbook pages or screenshots' : 'PDF, Word or text'; $('m-pick').accept = S.src === 'photo' ? 'image/*' : '.pdf,.docx,.txt,.md,image/*';
 }
 const setApp = v => { S.app = v; for (const k of ['oe', 'notes', 'other']) $('how-' + k).hidden = k !== v; $('srcseg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === v)); };
@@ -678,7 +691,14 @@ const A = {
   new: () => openEdit(null), totips: () => { location.hash = 'tips'; }, newtip: () => { openEdit(null); $('eh').textContent = 'Send a Tip'; $('e-folder').value = TIP; $('e-notes').focus(); $('e-title').focus(); }, add: () => { location.hash = 'add'; if (S.view === 'import') setSrc(''); }, from: b => { location.hash = 'add-' + b.dataset.s; }, 'import-oe': () => { setApp('oe'); location.hash = 'add-app'; }, 'import-notes': () => { setApp('notes'); location.hash = 'add-app'; },
   cat: b => { S.folder = b.dataset.f; S.tag = S.q = $('q').value = ''; location.hash = 'recipes'; },
   snap: () => $('fridge').click(), unhave: b => setHave(S.have.filter((_, i) => i !== +b.dataset.i)), nohave: () => { const o = S.have; setHave([]); toast('Cleared', 'Undo', () => setHave(o)); }, kinds: b => { S.allKinds = b.dataset.s === 'all'; S.more = 0; render(); }, morem: () => { S.more = (S.more || 0) + 12; render(); }, think,
-  keep: async b => { const r = S.ideas[+b.dataset.i], id = uid(); b.disabled = true; if (await put('recipes', {...r, photos: [], fav: false, created: Date.now(), id, source: 'Idea from Claude'})) { r.saved = id; render(); toast(`Saved ${r.title}`); } },
+  keep: async b => {
+    const r = S.ideas[+b.dataset.i], id = uid(), by = myName();
+    if (!by) { // asked once, then remembered
+      box(`<h2>Who’s Adding This?</h2><form class="form" id="whoform"><div class="who">${whoHtml('k', 'First name')}</div><div class="foot"><button class="go">Save to Recipe Box</button><button type="button" data-act="close">Cancel</button></div></form>`);
+      $('whoform').onsubmit = e => { e.preventDefault(); const n = whoRead('k'); if (!n) return whoMiss('k'); keepName(n); $('box').close(); A.keep(b); }; return;
+    }
+    b.disabled = true; if (await put('recipes', {...r, photos: [], fav: false, created: Date.now(), by, id, source: 'Idea from Claude'})) { r.saved = id; render(); toast(`Saved ${r.title}`); }
+  },
   folder: b => { S.folder = b.dataset.f; S.tag = ''; render(); }, tag: b => { S.tag = S.tag === b.dataset.t ? '' : b.dataset.t; openTags(false); render(); $('tagb').focus(); }, tags: () => openTags($('tagbar').hidden), notag: () => { S.tag = ''; render(); $('tagb').focus(); }, gotag: b => { S.folder = ''; S.tag = b.dataset.t; location.hash = 'recipes'; },
   more: moreBox, back: () => { location.hash = isTip(byId(S.rid) || {}) && S.from === 'recipes' ? 'tips' : S.from || 'recipes'; }, close: b => (b.closest('dialog')).close(),
   fav: () => { const r = byId(S.rid); put('recipes', {...r, fav: !r.fav}); }, editr: () => openEdit(byId(S.rid)),
@@ -784,13 +804,14 @@ async function addFiles(files) {
   drawMat();
 }
 const thanks = (from, what) => { try { $('toast').hidePopover(); } catch {} box(`<h2>Sent to Ryan</h2><p style="margin:12px 0 20px">Thanks${from ? ', ' + esc(from) : ''}! ${esc(what)} will show up here once Ryan adds it.</p><div class="row"><button class="go" data-act="close">Done</button></div>`); };
+$('m-who').innerHTML = whoHtml('m', 'Your first name');
 $('m-pick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f); };
 $('m-form').onsubmit = async e => {
-  e.preventDefault(); const src = S.src, s = {kind: 'material', from: $('m-from').value.trim(), message: $('m-msg').value.trim(), website: $('m-site').value}; let title = '';
+  e.preventDefault(); const src = S.src, s = {kind: 'material', from: whoRead('m'), message: $('m-msg').value.trim(), website: $('m-site').value}; let title = '';
   if (src === 'web') { const m = $('m-link').value.trim().match(/^(?:https?:\/\/)?((?:[\w-]+\.)+[a-z]{2,}(?:[\/?#]\S*)?)$/i); if (!m) return toast('Paste the full link to the recipe’s page.'); s.link = 'https://' + m[1]; title = m[1].replace(/^www\./, '').split('/')[0]; }
   else if (src === 'text') { s.text = $('m-paste').value.trim(); if (!s.text) return toast('Paste a recipe first.'); title = s.text.split('\n')[0].slice(0, 60); }
   else { if (!OUT.files.length) return toast(src === 'photo' ? 'Choose a photo first.' : 'Choose a file first.'); title = src === 'photo' ? 'Photo' : OUT.files[0].name.replace(/\.\w+$/, ''); }
-  if (!s.from) { $('m-from').focus(); return toast('Add your name so Ryan knows who sent it.'); }
+  if (!s.from) return whoMiss('m');
   const b = $('m-send'); b.disabled = true; b.textContent = 'Sending…';
   try {
     await Family.send({...s, title, id: OUT.id ||= Family.newId()}, src === 'web' || src === 'text' ? [] : OUT.files.map(x => x.file));
@@ -799,12 +820,13 @@ $('m-form').onsubmit = async e => {
   b.disabled = false; b.textContent = 'Send to Ryan';
 };
 $('eform').onsubmit = async e => { // a typed recipe, or a suggested change to one
-  e.preventDefault(); const b = $('esave'), ed = S.edit, v = formVals(), from = $('e-from').value.trim(), message = $('e-msg').value.trim(), o = ed.base;
+  e.preventDefault(); const b = $('esave'), ed = S.edit, v = formVals(), from = whoRead('e'), message = $('e-msg').value.trim(), o = ed.base;
   if (!o) v.title = C.headline(v.title);
   const r = C.norm({...v, est: !!o?.est && o.servings === v.servings.trim(), variantOf: o?.variantOf || '', variant: o?.variant || '', ingredients: lines(v.ingredients), steps: lines(v.steps)}), keepPhotos = ed.photos.filter(p => p.id).map(p => p.id), add = ed.photos.filter(p => p.blob).map(p => p.blob);
   if (add.length > 12) return toast('You can send up to 12 photos at a time.');
   if (o && !message && !add.length && keepPhotos.length === o.photos.length && ['title', 'folder', 'servings', 'time', 'source', 'notes', 'tags', 'ingredients', 'steps'].every(k => String(r[k]).trim() === String(o[k]).trim())) return toast('Nothing has changed yet.');
-  if (!from) { $('e-from').focus(); return toast('Add your name so Ryan knows who sent it.'); }
+  if (!from) return whoMiss('e');
+  r.by = o ? o.by : from; // a change keeps the name of whoever added it first
   b.disabled = true; b.textContent = 'Sending…';
   try { await Family.send({kind: o ? 'change' : 'new', id: ed.send ||= Family.newId(), recipeId: ed.id || '', title: r.title, from, message, recipe: r, keepPhotos, website: $('e-site').value}, add); $('edit').close(); S.edit = null; thanks(from, o ? 'Your change to ' + r.title : r.title); } catch (x) { toast(x.message); }
   b.disabled = false; b.textContent = 'Send to Ryan';
@@ -817,17 +839,17 @@ function phOpen(id) {
   box(`<h2>${r.photos.length ? 'Update Photo' : 'Add a Photo'}</h2><p class="soft" style="margin-top:8px">${esc(r.title)}</p><form id="p-form" class="form">
   <div><button type="button" class="drop" data-act="phpick"><strong>Take or choose a photo</strong><span>You can crop it before you send it</span></button><input type="file" id="p-pick" accept="image/*" multiple hidden></div><ul class="pics" id="p-list"></ul>
   ${r.photos.length ? `<div><strong>What should it do?</strong><div class="phopt" id="p-opt" role="group" aria-label="What should it do?"><button type="button" data-act="phmode" data-p="">Add it to the recipe</button>${r.photos.map((p, i) => `<button type="button" data-act="phmode" data-p="${esc(p)}"><img alt="" src="${esc(pid(p))}">Replace ${r.photos.length > 1 ? `photo ${i + 1}` : 'this photo'}</button>`).join('')}</div></div>` : ''}
-  <label class="f">Your name<input id="p-from" autocomplete="given-name" maxlength="80"></label><label class="f">Note for Ryan (optional)<input id="p-msg" autocomplete="off" maxlength="2000"></label><input id="p-site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
+  <div class="who">${whoHtml('p', 'Your first name')}</div><label class="f">Note for Ryan (optional)<input id="p-msg" autocomplete="off" maxlength="2000"></label><input id="p-site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
   <p class="soft">Ryan looks it over, then adds it to the cookbook.</p><div class="foot"><button class="go" id="p-send">Send to Ryan</button><button type="button" data-act="close">Cancel</button></div></form>`);
-  $('p-from').value = Family.name(); $('box').scrollTop = 0; phDraw();
+  whoFill('p', Family.name()); $('box').scrollTop = 0; phDraw();
   $('p-pick').onchange = async e => {
     const ph = PH; for (const f of await picked(e)) { if (ph.files.length >= 12) { toast('You can send up to 12 at a time.'); break; } try { const b = await shrink(f, 2000); ph.files.push({b, url: URL.createObjectURL(b)}); } catch { toast(`Couldn’t open ${f.name}. Try a JPEG or PNG.`); } }
     if (PH === ph) phDraw();
   };
   $('p-form').onsubmit = async e => {
-    e.preventDefault(); const ph = PH, from = $('p-from').value.trim(), b = $('p-send');
+    e.preventDefault(); const ph = PH, from = whoRead('p'), b = $('p-send');
     if (!ph.files.length) return toast('Choose a photo first.');
-    if (!from) { $('p-from').focus(); return toast('Add your name so Ryan knows who sent it.'); }
+    if (!from) return whoMiss('p');
     b.disabled = true; b.textContent = 'Sending…';
     try { // sent as a change that only touches photos
       await Family.send({kind: 'change', id: ph.send ||= Family.newId(), recipeId: r.id, title: 'Photo for ' + r.title, from, message: $('p-msg').value.trim(), recipe: {photosOnly: true, title: r.title, replace: ph.swap}, keepPhotos: r.photos.filter(p => p !== ph.swap), website: $('p-site').value}, ph.files.map(x => x.b));
@@ -854,9 +876,9 @@ addEventListener('hashchange', route);
 const onScroll = () => document.documentElement.classList.toggle('scrolled', scrollY > 16); addEventListener('scroll', onScroll, {passive: true}); onScroll();
 function start(d = {}) {
   setApp(d.app || 'oe'); if (d.paste) $('paste').value = d.paste; if (Array.isArray(d.drafts)) { S.drafts = d.drafts; drawDrafts(); }
-  route(); boot(); if (d.edit) { openEdit(d.edit.base, d.edit.v); }
+  route(); boot(); if (d.edit) { openEdit(d.edit.base, d.edit.v); if (d.edit.who) whoFill('e', d.edit.who); }
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({app: S.app, paste: $('paste').value, drafts: S.drafts.map(({blobs, url, ...d}) => d), edit: $('edit').open ? {base: S.edit.base, v: formVals()} : null}));
+hot?.snapshot?.(() => ({app: S.app, paste: $('paste').value, drafts: S.drafts.map(({blobs, url, ...d}) => d), edit: $('edit').open ? {base: S.edit.base, v: formVals(), who: whoRead('e')} : null}));
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 }
