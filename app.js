@@ -806,7 +806,7 @@ async function addFiles(files) {
   }
   drawMat();
 }
-const thanks = (from, what) => { try { $('toast').hidePopover(); } catch {} box(`<h2>Sent to Ryan</h2><p style="margin:12px 0 20px">Thanks${from ? ', ' + esc(from) : ''}! ${esc(what)} will show up here once Ryan adds it.</p><div class="row"><button class="go" data-act="close">Done</button></div>`); };
+const thanks = (from, what) => { try { $('toast').hidePopover(); } catch {} box(`<h2>Sent to #TheBox</h2><p style="margin:12px 0 20px">Thanks${from ? ', ' + esc(from) : ''}! ${esc(what)} will show up here once #TheBox looks it over and adds it.</p><div class="row"><button class="go" data-act="close">Done</button></div>`); };
 $('m-who').innerHTML = whoHtml('m', 'Your first name');
 $('m-pick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f); };
 $('m-form').onsubmit = async e => {
@@ -842,8 +842,8 @@ function phOpen(id) {
   box(`<h2>${r.photos.length ? 'Update Photo' : 'Add a Photo'}</h2><p class="soft" style="margin-top:8px">${esc(r.title)}</p><form id="p-form" class="form">
   <div><button type="button" class="drop" data-act="phpick"><strong>Take or choose a photo</strong><span>You can crop it before you send it</span></button><input type="file" id="p-pick" accept="image/*" multiple hidden></div><ul class="pics" id="p-list"></ul>
   ${r.photos.length ? `<div><strong>What should it do?</strong><div class="phopt" id="p-opt" role="group" aria-label="What should it do?"><button type="button" data-act="phmode" data-p="">Add it to the recipe</button>${r.photos.map((p, i) => `<button type="button" data-act="phmode" data-p="${esc(p)}"><img alt="" src="${esc(pid(p))}">Replace ${r.photos.length > 1 ? `photo ${i + 1}` : 'this photo'}</button>`).join('')}</div></div>` : ''}
-  <div class="who">${whoHtml('p', 'Your first name')}</div><label class="f">Note for Ryan (optional)<input id="p-msg" autocomplete="off" maxlength="2000"></label><input id="p-site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
-  <p class="soft">Ryan looks it over, then adds it to the cookbook.</p><div class="foot"><button class="go" id="p-send">Send to #TheBox</button><button type="button" data-act="close">Cancel</button></div></form>`);
+  <div class="who">${whoHtml('p', 'Your first name')}</div><label class="f">Note for #TheBox (optional)<input id="p-msg" autocomplete="off" maxlength="2000"></label><input id="p-site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
+  <p class="soft">#TheBox looks it over, then adds it to the cookbook.</p><div class="foot"><button class="go" id="p-send">Send to #TheBox</button><button type="button" data-act="close">Cancel</button></div></form>`);
   whoFill('p', Family.name()); $('box').scrollTop = 0; phDraw();
   $('p-pick').onchange = async e => {
     const ph = PH; for (const f of await picked(e)) { if (ph.files.length >= 12) { toast('You can send up to 12 at a time.'); break; } try { const b = await shrink(f, 2000); ph.files.push({b, url: URL.createObjectURL(b)}); } catch { toast(`Couldn’t open ${f.name}. Try a JPEG or PNG.`); } }

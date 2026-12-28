@@ -107,6 +107,7 @@ main{padding-block:22px 60px}
 .adds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:20px;list-style:none;padding:0}.adds button{width:100%;height:100%;text-align:left;padding:16px 18px;border:1px solid var(--band);border-left:7px solid var(--band);border-radius:6px;background:var(--field)}.adds .name{display:block;font-size:20px}.adds small{display:block;font-weight:400;font-size:15px;color:var(--soft);margin-top:5px}
 .adder{display:grid;gap:18px;margin-top:20px;max-width:760px}
 @media(max-width:760px){.make{grid-template-columns:minmax(0,1fr)}.cats{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cat .name{font-size:17px}}
+.imprint{margin:44px 0 0;text-align:center;font:12px/1.4 var(--slab);letter-spacing:.03em;color:var(--soft)}
 /* phone: icon above each word in the bottom bar, and Tips up beside Add */
 @media(min-width:761px){.mi,.tpb{display:none}}
 @media(max-width:760px){nav.main{gap:4px}nav.main a,nav.main .hm{flex:1 1 0;min-width:0;margin:0;padding:6px 0 5px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px;line-height:1.25}nav.main .hm svg{width:22px;height:22px}nav.main .tp,.ls{display:none}
@@ -126,7 +127,7 @@ main{padding-block:22px 60px}
 <li><button data-act="add">Add one recipe<span>From a website, PDF, photo or text, or type it yourself</span></button></li></ul></div></div>
 <div id="homefull" hidden>
 <div class="make"><div><h2>What Can I Make?</h2><p>Tell it a few things you have, and it finds recipes that use them.</p></div><div><form id="homehave"><input id="h-in" placeholder="Chicken, rice, broccoli" aria-label="Ingredients you have" autocomplete="off"><button class="go">Find</button></form><button class="snap" data-act="snap" hidden>Take a picture of my fridge or pantry</button><p class="snap soft" style="border:0;font-size:13px;font-style:italic;margin-top:8px" hidden>Adults only, please. Google reads the photo and may use it to improve its products, so leave out faces, mail and anything private.</p></div></div>
-<div class="row homeh"><h2 class="grow">Browse by Category</h2><span class="row" id="homeall"></span></div><div class="cats" id="cats"></div></div></section>
+<div class="row homeh"><h2 class="grow">Browse by Category</h2><span class="row" id="homeall"></span></div><div class="cats" id="cats"></div><p class="imprint">First Edition · #TheBox Test Kitchen, 2026</p></div></section>
 <section id="v-ideas" hidden><h2>What Can I Make?</h2>
 <form id="ideaform" class="row" style="margin-top:18px;flex-wrap:nowrap"><input id="i-in" placeholder="Add what you have, like chicken, rice" aria-label="Add ingredients you have" autocomplete="off"><button class="go">Add</button></form>
 <button class="snap" data-act="snap" style="margin-top:10px;border-style:dashed" hidden>Take a picture of my fridge or pantry</button><p class="snap soft" style="border:0;font-size:13px;font-style:italic;margin-top:8px" hidden>Adults only, please. Google reads the photo and may use it to improve its products, so leave out faces, mail and anything private.</p><p id="snapping" role="status" hidden style="margin-top:14px;font-weight:600">Looking at your photo. This takes a few seconds.</p>
@@ -217,9 +218,9 @@ main{padding-block:22px 60px}
 <div id="m-files"><button type="button" class="drop" id="m-drop" data-act="pick"><strong id="dropt"></strong><span id="drops"></span></button><input type="file" id="m-pick" multiple hidden><div class="ph" id="m-list" style="margin-top:12px"></div></div>
 <label class="f" id="m-text">Paste the recipe<textarea id="m-paste" rows="9"></textarea></label>
 <div class="who" id="m-who"></div>
-<label class="f">Note for Ryan (optional)<textarea id="m-msg" rows="2" maxlength="2000"></textarea></label>
+<label class="f">Note for #TheBox (optional)<textarea id="m-msg" rows="2" maxlength="2000"></textarea></label>
 <input id="m-site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
-<div><button class="go" id="m-send">Send to #TheBox</button><p class="soft" style="margin-top:12px">Ryan looks it over, then adds it to the cookbook.</p></div>
+<div><button class="go" id="m-send">Send to #TheBox</button><p class="soft" style="margin-top:12px">#TheBox looks it over, then adds it to the cookbook.</p></div>
 </form></div>
 <div id="oldstep" hidden><div class="row"><button class="backb" data-act="add"><span aria-hidden="true">&lt;</span> Back</button></div><h2 style="margin-top:20px"></h2><div class="adder">
 <div id="webbox"><form id="webform"><label class="f">Link to the recipe<input id="link" inputmode="url" placeholder="https://" autocomplete="off" autocapitalize="off"></label><button class="go" style="margin-top:12px">Get this recipe</button><p class="soft" style="margin-top:14px">Claude looks the page up and brings back the recipe for you to check. Some sites can’t be read. For those, copy the recipe and use Paste Text. This uses your Claude usage.</p></form><p id="webno">Links can’t be read in this view. Open the page, copy the recipe, then use <a href="#add-text" style="color:var(--hot)">Paste Text</a>.</p></div>
@@ -262,7 +263,7 @@ dialog .form{display:grid;gap:16px;margin-top:16px}.trio{display:grid;grid-templ
 <div class="who" id="e-who"></div>
 <label class="f">Notes<textarea id="e-notes" rows="3"></textarea></label>
 <label class="f">Source or link<input id="e-source" autocomplete="off"></label>
-<label class="f">Note for Ryan (optional)<input id="e-msg" autocomplete="off" maxlength="2000"></label>
+<label class="f">Note for #TheBox (optional)<input id="e-msg" autocomplete="off" maxlength="2000"></label>
 <input id="e-site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
 <div class="foot"><button class="go" id="esave">Send to #TheBox</button><button type="button" data-act="close">Cancel</button></div></form></dialog>
 <dialog id="box"></dialog><dialog id="cook"></dialog><dialog id="zoom" class="zoom" data-act="close"></dialog>
@@ -278,7 +279,7 @@ dialog .form{display:grid;gap:16px;margin-top:16px}.trio{display:grid;grid-templ
 .cbox b:is([data-h=n],[data-h=s],[data-h=e],[data-h=w])::after{width:14px;height:14px}.cbox.lock b:is([data-h=n],[data-h=s],[data-h=e],[data-h=w]){display:none}
 .crop .foot{margin-top:18px}
 </style>
-<link rel="stylesheet" href="glass.css?v=202612280328">
+<link rel="stylesheet" href="glass.css?v=202612280330">
 <style>.phopt{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}.phopt button{padding:5px 16px 5px 5px;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;min-height:62px}.phopt button:first-child{padding-left:16px}.phopt button[aria-pressed=true]{border-color:var(--hot);box-shadow:inset 0 0 0 1.5px var(--hot)}.phopt img{width:50px;height:50px;object-fit:cover;border-radius:10px}#p-list:empty{display:none}#p-list{margin:0}.mfile{width:96px;height:96px;border-radius:10px;background:var(--panel);padding:38px 8px 6px;font-size:13px;overflow:hidden;overflow-wrap:anywhere}</style>
-<script src="config.js?v=202612280328"></script><script src="core.js?v=202612280328"></script><script src="family.js?v=202612280328"></script><script src="share.js?v=202612280328"></script><script src="app.js?v=202612280328"></script>
+<script src="config.js?v=202612280330"></script><script src="core.js?v=202612280330"></script><script src="family.js?v=202612280330"></script><script src="share.js?v=202612280330"></script><script src="app.js?v=202612280330"></script>
 </body></html>

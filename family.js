@@ -37,14 +37,14 @@ const Family = (() => {
   const b64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(Error('read')); r.readAsDataURL(f); });
   const SAY = {size: 'That’s too big to send. Try fewer or smaller files.', files: 'One of those files can’t be sent. Photos, PDFs, Word and text files work.', busy: 'Too many recipes came in today. Try again tomorrow.'};
   async function send(s, files = []) { // the same id is used for every try, so a retry never arrives twice
-    const to = window.RECIPE_BOX?.sendTo; if (!to) throw Error('Sending isn’t set up yet. Ask Ryan.');
+    const to = window.RECIPE_BOX?.sendTo; if (!to) throw Error('#TheBox isn’t taking recipes yet.');
     if (files.reduce((n, f) => n + f.size, 0) > 25e6) throw Error(SAY.size);
     const stop = new AbortController(), t = setTimeout(() => stop.abort(), 120000); let r;
     try {
       const body = JSON.stringify({...s, files: await Promise.all(files.map(async f => ({type: f.type, data: await b64(f)})))});
       r = await (await fetch(to, {method: 'POST', body, signal: stop.signal})).json(); // sent as plain text, which Google's script service accepts from other sites
     } catch { throw Error('That didn’t send. Check your connection and try again. Nothing you entered was lost.'); } finally { clearTimeout(t); }
-    if (!r.ok) throw Error(SAY[r.error] || 'That didn’t save on Ryan’s end. Try again in a minute.');
+    if (!r.ok) throw Error(SAY[r.error] || 'That didn’t make it into #TheBox. Try again in a minute.');
     if (s.from) try { keep('name', s.from); } catch {}
   }
   // ---------- what's in the fridge ----------
