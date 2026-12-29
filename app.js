@@ -301,6 +301,7 @@ const qWords = v => v.toLowerCase().split(/\s+/).filter(Boolean).map(w => w.leng
 const tipRow = l => { const x = row(l); return x ? `<div class="tr"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>` : `<p>${esc(l)}</p>`; };
 // One drawing per guide, picked by the words in its title, so tips added later get one too. [title words, tile colour, drawing]
 const TIPART = [
+  [/microwave|wattage/, '#a9dcd5', `<rect x="8" y="14" width="104" height="60" rx="8" fill="${R}"/><path d="M20 74h14v7H20zM86 74h14v7H86z" fill="${K}"/><rect x="17" y="23" width="62" height="42" rx="5" fill="#fff"/><path d="M27 48h42q-3 11-13 11H40q-10 0-13-11z" fill="${M}"/><path d="M38 42q-5-5 0-11M48 42q-5-5 0-11M58 42q-5-5 0-11" stroke="${K}" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="86" y="23" width="19" height="11" rx="2" fill="${K}"/><path d="M90 28.500h11" stroke="${M}" stroke-width="3"/><circle cx="91" cy="43" r="3" fill="#fff"/><circle cx="100" cy="43" r="3" fill="#fff"/><circle cx="91" cy="52" r="3" fill="#fff"/><circle cx="100" cy="52" r="3" fill="#fff"/><path d="M88 61h15" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`],
   [/thaw|defrost/, '#a9dcd5', `<path d="M60 6v72M29 24l62 36M91 24L29 60" stroke="#fff" stroke-width="9" stroke-linecap="round"/><path d="M50 12l10 9 10-9M50 72l10-9 10 9M28 36l12-6-1-13M92 48l-12 6 1 13M92 36l-12-6 1-13M28 48l12 6-1 13" stroke="#14776f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="60" cy="42" r="8" fill="${R}"/>`],
   [/fridge|freez|refriger|storage/, '#f3bd3a', `<rect x="34" y="3" width="52" height="74" rx="8" fill="#fff"/><path d="M34 30h52" stroke="${K}" stroke-width="4"/><path d="M44 13v10M44 38v17" stroke="${R}" stroke-width="5" stroke-linecap="round"/><path d="M40 77h10v5H40zM70 77h10v5H70z" fill="${K}"/><path d="M70 11v12M64.8 14l10.4 6M75.2 14l-10.4 6" stroke="#14776f" stroke-width="2.6" stroke-linecap="round"/>`],
   [/\brice\b|grain/, '#a9dcd5', `<path d="M24 42q4-28 36-30 32 2 36 30z" fill="#fff"/><path d="M42 30l6-3M56 22l6 3M70 30l6-3M54 35l6-2M80 37l5 2M36 38l5 1" stroke="#c98a14" stroke-width="3" stroke-linecap="round"/><path d="M14 42h92q-2 34-32 36H46Q16 76 14 42z" fill="${R}"/><path d="M17 53h86l-3 8H20z" fill="#fff"/><path d="M10 39h100v5H10z" fill="${K}"/>`],
@@ -879,7 +880,7 @@ const A = {
   look: b => { setLook(b.dataset.l); try { localStorage.setItem('rb-look', b.dataset.l); } catch {} },
   addmeal: b => pickMeal(b.dataset.d), unplan: b => { const p = S.plan.find(x => x.id === b.dataset.id); del('plan', p.id); toast('Meal removed, and its groceries are off your list. Hit Undo to put it back.', 'Undo', () => put('plan', p)); },
   wk: b => { const n = +b.dataset.n; S.wk = n ? S.wk + n : 0; render(); },
-  sendphoto: () => phOpen(S.rid), phpick: () => $('p-pick').click(), phrm: b => { PH.files.splice(+b.dataset.i, 1); phDraw(); }, phcrop: b => phCrop(+b.dataset.i), phmode: b => { PH.swap = b.dataset.p; phDraw(); },
+  sendphoto: () => phOpen(S.rid), phpick: () => $('p-pick').click(), phrm: b => { PH.files.splice(+b.dataset.i, 1); phDraw(); }, phcrop: b => phCrop(+b.dataset.i), phnow: b => phNow(b.dataset.p), phmode: b => { PH.swap = b.dataset.p; phDraw(); },
   recphoto: () => { $('recfile').dataset.id = S.rid; $('recfile').click(); },
   editphotos: () => { S.pmsg = null; photoBox(S.rid); $('box').scrollTop = 0; }, addphotos: () => { $('recfile').dataset.id = S.pbox; $('recfile').click(); },
   swapphoto: b => { Object.assign($('swapfile').dataset, {id: S.pbox, p: b.dataset.p}); $('swapfile').click(); }, dropphoto: b => dropPhoto(S.pbox, b.dataset.p),
@@ -1016,10 +1017,11 @@ $('eform').onsubmit = async e => { // a typed recipe, or a suggested change to o
 // ---------- a new or replacement photo for one recipe ----------
 let PH = null;
 function phOpen(id) {
-  const r = byId(id); if (!r) return; PH = {id, files: [], swap: '', send: ''};
+  const r = byId(id); if (!r) return; PH = {id, files: [], swap: '', send: '', crop: false}; // crop: the tray holds a cropped copy of a photo the recipe already has
   box(`<h2>${r.photos.length ? 'Update Photo' : 'Add a Photo'}</h2><p class="soft" style="margin-top:8px">${esc(r.title)}</p><form id="p-form" class="form">
-  <div><button type="button" class="drop" data-act="phpick"><strong>Take or choose a photo</strong><span>You can crop it before you send it</span></button><input type="file" id="p-pick" accept="image/*" multiple hidden></div><ul class="pics" id="p-list"></ul>
-  ${r.photos.length ? `<div><strong>What should it do?</strong><div class="phopt" id="p-opt" role="group" aria-label="What should it do?"><button type="button" data-act="phmode" data-p="">Add it to the recipe</button>${r.photos.map((p, i) => `<button type="button" data-act="phmode" data-p="${esc(p)}"><img alt="" src="${esc(pid(p))}">Replace ${r.photos.length > 1 ? `photo ${i + 1}` : 'this photo'}</button>`).join('')}</div></div>` : ''}
+  ${r.photos.length ? `<div id="p-now"><strong>${r.photos.length > 1 ? 'Photos on the recipe now' : 'Photo on the recipe now'}</strong><ul class="pics">${r.photos.map((p, i) => `<li><img alt="Photo ${i + 1} of ${r.photos.length}" src="${esc(pid(p))}"><div class="row"><button type="button" data-act="phnow" data-p="${esc(p)}" aria-label="Crop photo ${i + 1}">${r.photos.length > 1 ? 'Crop' : 'Crop this photo'}</button></div></li>`).join('')}</ul></div>` : ''}
+  <div id="p-new"><button type="button" class="drop" data-act="phpick"><strong>${r.photos.length ? 'Take or choose a new photo' : 'Take or choose a photo'}</strong><span>You can crop it before you send it</span></button><input type="file" id="p-pick" accept="image/*" multiple hidden></div><ul class="pics" id="p-list"></ul>
+  ${r.photos.length ? `<div id="p-do"><strong>What should it do?</strong><div class="phopt" id="p-opt" role="group" aria-label="What should it do?"><button type="button" data-act="phmode" data-p="">Add it to the recipe</button>${r.photos.map((p, i) => `<button type="button" data-act="phmode" data-p="${esc(p)}"><img alt="" src="${esc(pid(p))}">Replace ${r.photos.length > 1 ? `photo ${i + 1}` : 'this photo'}</button>`).join('')}</div></div>` : ''}
   <div class="who">${whoHtml('p', 'Your first name')}</div><label class="f">Note for #TheBox (optional)<input id="p-msg" autocomplete="off" maxlength="2000"></label><input id="p-site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
   <p class="soft">I’ll run it back to the boss, hon. #TheBox looks it over, then it goes in the cookbook.</p><div class="foot"><button class="go" id="p-send">Send to #TheBox</button><button type="button" data-act="close">Cancel</button></div></form>`);
   whoFill('p', Family.name()); $('box').scrollTop = 0; phDraw();
@@ -1029,19 +1031,27 @@ function phOpen(id) {
   };
   $('p-form').onsubmit = async e => {
     e.preventDefault(); const ph = PH, from = whoRead('p'), b = $('p-send');
-    if (!ph.files.length) return toast('I can’t bring #TheBox an empty tray, hon. Choose a photo first.');
+    if (!ph.files.length) return toast(r.photos.length ? 'I can’t bring #TheBox an empty tray, hon. Crop the photo or choose a new one first.' : 'I can’t bring #TheBox an empty tray, hon. Choose a photo first.');
     if (!from) return whoMiss('p');
     b.disabled = true; b.textContent = 'Sending…';
     try { // sent as a change that only touches photos
-      await Family.send({kind: 'change', id: ph.send ||= Family.newId(), recipeId: r.id, title: 'Photo for ' + r.title, from, message: $('p-msg').value.trim(), recipe: {photosOnly: true, title: r.title, replace: ph.swap}, keepPhotos: r.photos.filter(p => p !== ph.swap), website: $('p-site').value}, ph.files.map(x => x.b));
-      if (PH === ph) thanks(from, 'Your photo for ' + r.title); else toast('Your photo made it to my kitchen, hon. #TheBox looks it over next.'); return;
+      await Family.send({kind: 'change', id: ph.send ||= Family.newId(), recipeId: r.id, title: (ph.crop ? 'Cropped photo for ' : 'Photo for ') + r.title, from, message: $('p-msg').value.trim(), recipe: {photosOnly: true, title: r.title, replace: ph.swap, ...(ph.crop && {cropped: true})}, keepPhotos: r.photos.filter(p => p !== ph.swap), website: $('p-site').value}, ph.files.map(x => x.b));
+      if (PH === ph) thanks(from, (ph.crop ? 'Your cropped photo for ' : 'Your photo for ') + r.title); else toast('Your photo made it to my kitchen, hon. #TheBox looks it over next.'); return;
     } catch (x) { oops(x.message); }
     if (PH === ph) { b.disabled = false; b.textContent = 'Send to #TheBox'; }
   };
 }
 function phDraw() {
-  $('p-list').innerHTML = PH.files.map((x, i) => `<li><img alt="New photo ${i + 1}" src="${esc(x.url)}"><div class="row"><button type="button" data-act="phcrop" data-i="${i}">Crop</button><button type="button" class="txt" data-act="phrm" data-i="${i}">Remove</button></div></li>`).join('');
+  const n = PH.files.length; if (!n && PH.crop) { PH.crop = false; PH.swap = ''; } // cropped copy removed, so back to the start
+  for (const [id, on] of [['p-now', !n], ['p-new', !PH.crop], ['p-do', n && !PH.crop]]) if ($(id)) $(id).hidden = !on;
+  $('p-list').innerHTML = PH.files.map((x, i) => `<li><img alt="${PH.crop ? 'Cropped photo' : `New photo ${i + 1}`}" src="${esc(x.url)}"><div class="row"><button type="button" data-act="phcrop" data-i="${i}">Crop</button><button type="button" class="txt" data-act="phrm" data-i="${i}">${PH.crop ? 'Start over' : 'Remove'}</button></div></li>`).join('');
   document.querySelectorAll('#p-opt button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === PH.swap));
+}
+async function phNow(p) { // crops a photo the recipe already has; the cropped copy goes in as its replacement
+  const ph = PH; let f; try { f = await picBlob(p); } catch { return toast('I can’t get that photo open for #TheBox, hon. Try again.'); }
+  if (PH !== ph || !$('p-list') || ph.files.length || document.querySelector('.crop')) return;
+  const b = await cropPhoto(f, 'Use photo'); if (!b || b === f || PH !== ph || !$('p-list')) return;
+  ph.files = [{b, url: URL.createObjectURL(b)}]; ph.swap = p; ph.crop = true; phDraw(); $('p-list').scrollIntoView({block: 'nearest'});
 }
 async function phCrop(i) { const ph = PH, x = ph.files[i], b = await cropPhoto(x.b, 'Use photo'); if (b && b !== x.b) { x.b = b; x.url = URL.createObjectURL(b); if (PH === ph && $('p-list')) phDraw(); } }
 
