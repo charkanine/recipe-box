@@ -36,16 +36,19 @@ const Family = (() => {
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   const b64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(Error('read')); r.readAsDataURL(f); });
   const SAY = {size: 'That’s too big to send. Try fewer or smaller files.', files: 'One of those files can’t be sent. Photos, PDFs, Word and text files work.', busy: 'Too many recipes came in today. Try again tomorrow.'};
+  const sent = () => { const L = load('sent', []); return Array.isArray(L) ? L.filter(x => x && Date.now() - x.at < 14 * 864e5) : []; }; // what this device sent in the last two weeks
   async function send(s, files = []) { // the same id is used for every try, so a retry never arrives twice
     const to = window.RECIPE_BOX?.sendTo; if (!to) throw Error('#TheBox isn’t taking recipes yet.');
     if (files.reduce((n, f) => n + f.size, 0) > 25e6) throw Error(SAY.size);
     const stop = new AbortController(), t = setTimeout(() => stop.abort(), 120000); let r;
     try {
       const body = JSON.stringify({...s, files: await Promise.all(files.map(async f => ({type: f.type, data: await b64(f)})))});
-      r = await (await fetch(to, {method: 'POST', body, signal: stop.signal})).json(); // sent as plain text, which Google's script service accepts from other sites
-    } catch { throw Error('That didn’t send. Check your connection and try again. Nothing you entered was lost.'); } finally { clearTimeout(t); }
+      const go = async () => (await fetch(to, {method: 'POST', body, signal: stop.signal})).json(); // sent as plain text, which Google's script service accepts from other sites
+      r = await go().catch(async e => { if (stop.signal.aborted) throw e; await new Promise(k => setTimeout(k, 1500)); return go(); }); // it may have arrived with only the answer lost, so ask once more
+    } catch { throw Error('We couldn’t tell if that arrived. Check your connection and press Send again. It won’t arrive twice.'); } finally { clearTimeout(t); }
     if (!r.ok) throw Error(SAY[r.error] || 'That didn’t make it into #TheBox. Try again in a minute.');
     if (s.from) try { keep('name', s.from); } catch {}
+    try { keep('sent', [{title: s.title || 'Recipe', link: s.link || '', at: Date.now()}, ...sent()].slice(0, 30)); } catch {}
   }
   // ---------- what's in the fridge ----------
   // Shown only once the script says its Gemini key works. The last answer is remembered so the button doesn't pop in late.
@@ -65,6 +68,6 @@ const Family = (() => {
     if (r.error === 'off') setFridge(false);
     throw Error(FRIDGE[r.error] || 'The photo couldn’t be read this time. Try again, or type your ingredients.');
   }
-  const fam = {fridge, checkFridge, fridgeOn: load('fridge', false) === true, send, newId, name: () => load('name', ''), sent: 0};
+  const fam = {fridge, checkFridge, fridgeOn: load('fridge', false) === true, send, newId, name: () => load('name', ''), sent};
   return fam;
 })();
