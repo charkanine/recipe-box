@@ -239,6 +239,22 @@ const QUICK = {
   ahead: r => r.tags.includes('make ahead'),
   cass: r => /\bcasserole/i.test([r.title, ...r.tags].join(' '))
 };
+// FAVS are grouped under headers, by first letter or by category, with a row of buttons that jump to each one. The choice stays on this device.
+let favBy = 'az'; try { if (localStorage.getItem('rb-favby') === 'cat') favBy = 'cat'; } catch {}
+const plain = t => t.normalize('NFD').replace(/[^A-Za-z0-9 ]/g, '').trim();
+function favGroups(L) { // [[header, recipes]], only ones that have something in them
+  const G = {}, name = r => favBy === 'cat' ? r.folder || 'Unsorted' : (c => /[A-Z]/.test(c) ? c : '#')(plain(r.title).charAt(0).toUpperCase());
+  [...L].sort((a, b) => plain(a.title).localeCompare(plain(b.title))).forEach(r => (G[name(r)] ||= []).push(r));
+  return Object.entries(G).sort(([a], [b]) => (a === 'Unsorted') - (b === 'Unsorted') || a.localeCompare(b));
+}
+let jumped = -1; // the button just tapped stays lit until the page is scrolled by hand, since the last few groups can't reach the top
+for (const ev of ['wheel', 'touchmove', 'keydown']) addEventListener(ev, () => { jumped = -1; }, {passive: true});
+function markJump() { // lights up the button for the group on screen, and keeps it in sight
+  const J = $('favjump'); if (J.hidden || S.view !== 'recipes') return; const H = [...document.querySelectorAll('.gh')], y = J.getBoundingClientRect().bottom + 24; if (!H.length) return;
+  const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2, i = H[jumped] ? jumped : end && scrollY > 0 ? H.length - 1 : Math.max(0, H.findLastIndex(h => h.getBoundingClientRect().top <= y));
+  J.querySelectorAll('button').forEach((b, n) => { if (n !== i) return b.removeAttribute('aria-current'); if (b.hasAttribute('aria-current')) return; b.setAttribute('aria-current', 'true'); J.scrollTo({left: b.offsetLeft - (J.clientWidth - b.offsetWidth) / 2}); });
+}
+addEventListener('scroll', () => markJump(), {passive: true});
 // What the FAVS tab shows until the first recipe is starred: Dot, and how it works in three pictures
 const favHow = () => `<div class="dotrow"><div class="dotpic star8">${DOTPIC()}</div><div class="dotsay"><p class="q">Not one favorite, hon? I’ve seen pickier eaters, but not many.</p><p>Star the recipes you love, and I’ll keep them right here.</p></div></div>
   <ol class="fhs"><li><span class="fhp"><i class="fht star8">${ART.pie}<b>${STAR}</b></i></span><span><strong>Find a Recipe</strong>Every recipe has a star on it.</span></li><li><span class="fhp"><b class="on">${STAR}</b></span><span><strong>Tap the Star</strong>It turns red. Tap it again to take it off.</span></li><li><span class="fhp"><em><span class="on">${STAR}FAVS</span></em></span><span><strong>Come back to FAVS</strong>They’ll all be waiting in this tab.</span></li></ol>
@@ -258,7 +274,11 @@ function drawList() {
   const w = S.q.toLowerCase().split(/\s+/).filter(Boolean);
   const out = inF.filter(r => all(r).some(x => (!S.tag || x.tags.includes(S.tag)) && S.quick.every(k => QUICK[k](x))) && (!w.length || (h => w.every(x => h.includes(x)))(all(r).map(x => [x.title, x.variant, x.folder, x.tags.join(' '), slow(x) ? 'crockpot slow cooker' : '', x.ingredients.join(' '), x.notes].join(' ')).join(' ').toLowerCase())));
   out.sort(S.sort === 'az' ? (a, b) => a.title.localeCompare(b.title) : (a, b) => b.created - a.created);
-  html($('grid'), out.map(r => { const p = r.photos[0] && pid(r.photos[0]), v = kids[r.id]?.length, n = r.ingredients.length && baseN(r), k = sizeOf(r), made = n ? madeOf(r, k) : ''; return `<div class="card" style="--t:${tint(r.folder)}"><a class="cl" href="#recipe-${esc(r.id)}"><div class="pic star8">${p ? `<img loading="lazy" alt="" src="${esc(p)}">` : art(r)}${v ? `<span class="vers">${v + 1} versions</span>` : ''}</div><div class="t"><div class="name">${esc(r.title)}</div><small>${esc([r.folder, r.time].filter(Boolean).join(', '))}${v ? `<span class="lv">${r.folder || r.time ? ', ' : ''}${v + 1} versions</span>` : ''}</small></div></a><button class="favb" data-act="favc" data-id="${esc(r.id)}" aria-pressed="${all(r).some(x => x.fav)}" aria-label="${esc(r.title)} in FAVS" title="FAVS"><span>${STAR}</span></button>${n ? `<div class="cs ${k !== 1 ? 'on' : ''}"><button data-act="csize" data-id="${esc(r.id)}" data-n="-1" aria-label="Make less ${esc(r.title)}" ${n * k <= stepOf(r) ? 'disabled' : ''}>−</button><span aria-live="polite">${esc(made)}</span><button data-act="csize" data-id="${esc(r.id)}" data-n="1" aria-label="Make more ${esc(r.title)}">+</button></div>` : ''}</div>`; }).join(''));
+  const card = r => { const p = r.photos[0] && pid(r.photos[0]), v = kids[r.id]?.length, n = r.ingredients.length && baseN(r), k = sizeOf(r), made = n ? madeOf(r, k) : ''; return `<div class="card" style="--t:${tint(r.folder)}"><a class="cl" href="#recipe-${esc(r.id)}"><div class="pic star8">${p ? `<img loading="lazy" alt="" src="${esc(p)}">` : art(r)}${v ? `<span class="vers">${v + 1} versions</span>` : ''}</div><div class="t"><div class="name">${esc(r.title)}</div><small>${esc([r.folder, r.time].filter(Boolean).join(', '))}${v ? `<span class="lv">${r.folder || r.time ? ', ' : ''}${v + 1} versions</span>` : ''}</small></div></a><button class="favb" data-act="favc" data-id="${esc(r.id)}" aria-pressed="${all(r).some(x => x.fav)}" aria-label="${esc(r.title)} in FAVS" title="FAVS"><span>${STAR}</span></button>${n ? `<div class="cs ${k !== 1 ? 'on' : ''}"><button data-act="csize" data-id="${esc(r.id)}" data-n="-1" aria-label="Make less ${esc(r.title)}" ${n * k <= stepOf(r) ? 'disabled' : ''}>−</button><span aria-live="polite">${esc(made)}</span><button data-act="csize" data-id="${esc(r.id)}" data-n="1" aria-label="Make more ${esc(r.title)}">+</button></div>` : ''}</div>`; };
+  const inFavs = S.folder === '*' && inF.length > 0, G = inFavs ? favGroups(out) : [];
+  html($('grid'), inFavs ? G.map(([g, L], i) => `<h3 class="gh" id="fg${i}" tabindex="-1">${esc(g)}${favBy === 'cat' ? ` <small>${L.length}</small>` : ''}</h3>${L.map(card).join('')}`).join('') : out.map(card).join(''));
+  $('favsort').hidden = !inFavs; $('sort').hidden = inFavs; $('favsort').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b === favBy)); $('v-recipes').classList.toggle('infavs', inFavs);
+  if (!inFavs) jumped = -1; $('favjump').hidden = G.length < 2; $('favjump').classList.toggle('az', favBy === 'az'); html($('favjump'), G.map(([g], i) => `<button data-act="favjump" data-i="${i}" aria-label="Jump to ${esc(g === '#' ? 'numbers' : g)}">${esc(g)}</button>`).join('')); markJump();
   $('crowdx').hidden = !S.crowd && !Object.keys(S.size).length; if (document.activeElement !== $('crowd')) $('crowd').value = S.crowd || '';
   const noFavs = S.folder === '*' && !inF.length; $('none').hidden = !n || noFavs || out.length > 0; $('nonex').hidden = !S.tag && !S.quick.length && !S.q; $('tools').hidden = !n || noFavs; $('favhow').hidden = !noFavs; if (noFavs) html($('favhow'), favHow());
 }
@@ -890,6 +910,8 @@ const A = {
   },
   folder: b => { S.folder = b.dataset.f; S.tag = ''; render(); }, tag: b => { S.tag = S.tag === b.dataset.t ? '' : b.dataset.t; openTags(false); render(); $('tagb').focus(); }, tags: () => openTags($('tagbar').hidden), notag: () => { S.tag = ''; render(); $('tagb').focus(); }, quick: b => { const k = b.dataset.k; S.quick = S.quick.includes(k) ? S.quick.filter(x => x !== k) : [...S.quick, k]; render(); }, nofilt: () => { S.quick = []; S.tag = S.q = $('q').value = ''; render(); $('tagb').focus(); }, gotag: b => { S.quick = []; S.folder = ''; S.tag = b.dataset.t; location.hash = 'recipes'; },
   more: moreBox, back: () => { location.hash = isTip(byId(S.rid) || {}) && S.from === 'recipes' ? 'tips' : S.from || 'recipes'; }, close: b => (b.closest('dialog')).close(),
+  favby: b => { jumped = -1; favBy = b.dataset.b; try { localStorage.setItem('rb-favby', favBy); } catch {} $('favjump').scrollLeft = 0; render(); },
+  favjump: b => { const h = $('fg' + b.dataset.i); if (!h) return; jumped = +b.dataset.i; markJump(); const J = $('favjump'); h.style.scrollMarginTop = J.offsetHeight + 14 + parseFloat(getComputedStyle(J).top) - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + 'px'; h.focus({preventScroll: true}); h.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start'}); },
   favc: async b => { // the star on a tile. A tile with versions counts as a FAV when any version is one
     const id = b.dataset.id, r = byId(id); if (!r) return; const was = familyOf(r).filter(x => x.fav).map(x => x.id), set = (L, fav) => Promise.all(L.map(i => byId(i)).filter(Boolean).map(x => put('recipes', {...x, fav})));
     const done = set(was.length ? was : [id], !was.length); [...document.querySelectorAll('.favb')].find(x => x.dataset.id === id)?.focus({preventScroll: true});
