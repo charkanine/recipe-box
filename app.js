@@ -265,7 +265,7 @@ function drawList() {
   const F = folders(), count = f => tops.filter(r => r.folder === f).length, un = tops.filter(r => !r.folder).length;
   if (S.folder && S.folder !== '*' && S.folder !== '-' && !F.includes(S.folder)) S.folder = '';
   html($('tabs'), [['', 'All ' + tops.length], ...F.map(f => [f, `${f} ${count(f)}`]), ...(un && F.length ? [['-', 'Unsorted ' + un]] : [])].map(([k, l]) => `<button data-act="folder" data-f="${esc(k)}" aria-pressed="${S.folder === k}">${F.includes(k) ? `<i style="--t:${tint(k)}"></i>` : ''}${esc(l)}</button>`).join(''));
-  const favs = tops.filter(r => all(r).some(x => x.fav)).length; $('favt').setAttribute('aria-pressed', S.folder === '*'); html($('favt'), `<span>${STAR}FAVS${favs ? ` <b>${favs}</b>` : ''}</span>`);
+  $('favt').setAttribute('aria-pressed', S.folder === '*'); html($('favt'), `<span>${STAR}FAVS</span>`);
   const inF = tops.filter(r => !S.folder || (S.folder === '*' ? all(r).some(x => x.fav) : S.folder === '-' ? !r.folder : r.folder === S.folder));
   const tc = {}; inF.forEach(r => new Set(all(r).flatMap(x => x.tags)).forEach(t => tc[t] = (tc[t] || 0) + 1)); if (S.tag && !tc[S.tag]) S.tag = '';
   html($('tagbar'), Object.entries(tc).sort((a, b) => b[1] - a[1]).map(([t]) => `<button data-act="tag" data-t="${esc(t)}" aria-pressed="${S.tag === t}">${esc(t)}</button>`).join(''));
