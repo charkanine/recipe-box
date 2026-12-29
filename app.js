@@ -235,6 +235,10 @@ const QUICK = {
   ahead: r => r.tags.includes('make ahead'),
   cass: r => /\bcasserole/i.test([r.title, ...r.tags].join(' '))
 };
+// What the FAVS tab shows until the first recipe is starred: Dot, and how it works in three pictures
+const favHow = () => `<div class="dotrow"><div class="dotpic star8">${DOTPIC()}</div><div class="dotsay"><p class="q">Not one favorite, hon? I’ve seen pickier eaters, but not many.</p><p>Star the recipes you love, and I’ll keep them right here.</p></div></div>
+  <ol class="fhs"><li><span class="fhp"><i class="fht star8">${ART.pie}<b>${STAR}</b></i></span><span><strong>Find a Recipe</strong>Every recipe has a star on it.</span></li><li><span class="fhp"><b class="on">${STAR}</b></span><span><strong>Tap the Star</strong>It turns red. Tap it again to take it off.</span></li><li><span class="fhp"><em><span class="on">${STAR}FAVS</span></em></span><span><strong>Come back to FAVS</strong>They’ll all be waiting in this tab.</span></li></ol>
+  <div class="fhb"><button class="go" data-act="folder" data-f="">Browse Recipes</button>${typeof Family === 'undefined' ? '' : '<p class="soft">Your FAVS are saved on this device only.</p>'}</div>`;
 function drawList() {
   const n = S.recipes.length; $('tools').hidden = !n;
   const kids = {}, tops = meals().filter(r => { const p = parentOf(r); if (p) (kids[p.id] ||= []).push(r); return !p; }), all = r => [r, ...(kids[r.id] || [])];
@@ -252,7 +256,7 @@ function drawList() {
   out.sort(S.sort === 'az' ? (a, b) => a.title.localeCompare(b.title) : (a, b) => b.created - a.created);
   html($('grid'), out.map(r => { const p = r.photos[0] && pid(r.photos[0]), v = kids[r.id]?.length, n = r.ingredients.length && baseN(r), k = sizeOf(r), made = n ? madeOf(r, k) : ''; return `<div class="card" style="--t:${tint(r.folder)}"><a class="cl" href="#recipe-${esc(r.id)}"><div class="pic star8">${p ? `<img loading="lazy" alt="" src="${esc(p)}">` : art(r)}${v ? `<span class="vers">${v + 1} versions</span>` : ''}</div><div class="t"><div class="name">${esc(r.title)}</div><small>${esc([r.folder, r.time].filter(Boolean).join(', '))}${v ? `<span class="lv">${r.folder || r.time ? ', ' : ''}${v + 1} versions</span>` : ''}</small></div></a><button class="favb" data-act="favc" data-id="${esc(r.id)}" aria-pressed="${all(r).some(x => x.fav)}" aria-label="${esc(r.title)} in FAVS" title="FAVS"><span>${STAR}</span></button>${n ? `<div class="cs ${k !== 1 ? 'on' : ''}"><button data-act="csize" data-id="${esc(r.id)}" data-n="-1" aria-label="Make less ${esc(r.title)}" ${n * k <= stepOf(r) ? 'disabled' : ''}>−</button><span aria-live="polite">${esc(made)}</span><button data-act="csize" data-id="${esc(r.id)}" data-n="1" aria-label="Make more ${esc(r.title)}">+</button></div>` : ''}</div>`; }).join(''));
   $('crowdx').hidden = !S.crowd && !Object.keys(S.size).length; if (document.activeElement !== $('crowd')) $('crowd').value = S.crowd || '';
-  const noFavs = S.folder === '*' && !inF.length; $('none').hidden = !n || out.length > 0; $('nonet').hidden = noFavs; $('nofav').hidden = !noFavs; $('nonex').hidden = noFavs || (!S.tag && !S.quick.length && !S.q);
+  const noFavs = S.folder === '*' && !inF.length; $('none').hidden = !n || noFavs || out.length > 0; $('nonex').hidden = !S.tag && !S.quick.length && !S.q; $('tools').hidden = !n || noFavs; $('favhow').hidden = !noFavs; if (noFavs) html($('favhow'), favHow());
 }
 const unitOf = r => { const w = r.servings.replace(/^\D*[\d\s.\/–-]+(?:to\s*\d+)?/i, '').trim(); return w || 'servings'; };
 const baseN = r => C.serves(r.servings);
