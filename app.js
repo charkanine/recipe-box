@@ -208,7 +208,7 @@ function render() {
   drawCount();
   $('folderlist').innerHTML = [...new Set([...folders(), 'Breakfast', 'Mains', 'Sides', 'Soups', 'Salads', 'Desserts', 'Drinks', TIP])].map(f => `<option value="${esc(f)}">`).join('');
   $('loading').hidden = S.ready || !['home', 'recipes'].includes(S.view); $('finder').hidden = !S.recipes.length || !['home', 'recipes'].includes(S.view);
-  ({home: drawHome, recipes: drawList, recipe: drawRecipe, planner: drawWeek, groceries: drawShop, ideas: drawIdeas, tips: drawTips, import: () => {}})[S.view]();
+  ({home: drawHome, recipes: drawList, recipe: drawRecipe, planner: drawWeek, groceries: drawShop, ideas: drawIdeas, tips: drawTips, import: () => {}})[S.view](); holdScreen();
 }
 function drawHome() {
   const n = S.recipes.length; $('hello').hidden = true; $('homefull').hidden = !n; if (!n) return;
@@ -256,6 +256,7 @@ const baseN = r => C.serves(r.servings);
 const forPeople = r => /^(\(|servings?|serves|people|persons?|as )/i.test(unitOf(r));
 const stepOf = r => forPeople(r) ? 1 : Math.max(.5, baseN(r) / 2);
 const sizeOf = r => S.size[r.id] ?? (S.crowd && baseN(r) && forPeople(r) ? S.crowd / baseN(r) : 1);
+let awake = false; try { awake = localStorage.getItem('rb-awake') === '1'; } catch {} // Keep screen on
 const keepSizes = () => { try { localStorage.setItem('rb-sizes', JSON.stringify({size: S.size, crowd: S.crowd})); } catch {} };
 try { const v = JSON.parse(localStorage.getItem('rb-sizes') || '{}'); if (+v.crowd > 0 && v.crowd < 1000) S.crowd = +v.crowd; for (const [i, k] of Object.entries(v.size || {})) if (+k > 0 && k < 1000) S.size[i] = +k; } catch {}
 function setSize(r, k) { const p = r.id === S.rid && mealNow(); if (p) { S.k = k; put('plan', {...p, k}); return; } S.size[r.id] = k; if (sizeOf({...r, id: ''}) === k) delete S.size[r.id]; if (r.id === S.rid) S.k = k; keepSizes(); }
@@ -347,7 +348,7 @@ function drawRecipe() {
   <div class="rtop ${r.photos.length ? 'haspic' : ''}"><div class="rhd">${menuLine(r)}${byLine(r)}<p class="soft" style="margin-top:8px">${esc([r.folder, timeOf(r)[1], madeOf(r) || r.servings].filter(Boolean).join(' · '))}</p>
   ${fam.length > 1 ? `<nav class="fam" aria-label="Versions of this recipe">${fam.map(x => `<a href="#recipe-${esc(x.id)}" ${x === r ? 'aria-current="page"' : ''}>${esc(x.variant || x.title)}</a>`).join('')}</nav>` : ''}</div>
   ${r.photos.length ? `<div class="shotw"><div class="shots">${r.photos.map(p => `<img alt="Photo of ${esc(r.title)}" src="${esc(pid(p))}" data-act="zoom">`).join('')}</div><button class="onpic" data-act="sendphoto">${CAM}<span>Update photo</span></button></div>` : `<button class="addpic" data-act="sendphoto">${CAM}<span>Add a photo</span></button>`}
-  <div class="row racts">${link && !r.ingredients.length && !r.steps.length ? `<a class="open" href="${esc(r.source)}">Open the recipe page</a>` : ''}${r.steps.length ? '<button class="go" data-act="cook">Start cooking</button>' : ''}<button data-act="planr">Add to planner</button>${r.ingredients.length && !p ? '<button data-act="shopr">Add to shopping list</button>' : ''}</div></div>
+  <div class="row racts">${link && !r.ingredients.length && !r.steps.length ? `<a class="open" href="${esc(r.source)}">Open the recipe page</a>` : ''}${r.steps.length ? '<button class="go" data-act="cook">Start cooking</button>' : ''}<button data-act="awake" aria-pressed="${awake}">Keep screen on</button><button data-act="planr">Add to planner</button>${r.ingredients.length && !p ? '<button data-act="shopr">Add to shopping list</button>' : ''}</div></div>
   <div class="rec ${r.ingredients.length ? '' : 'solo'}"><div class="${r.ingredients.length ? 'page' : ''}">${r.ingredients.length ? `<h3>Ingredients</h3>${n ? `<div class="serv"><div class="row"><button data-act="serve" data-n="-1" aria-label="Fewer servings" ${n * S.k <= stepOf(r) ? 'disabled' : ''}>−</button><input id="servn" inputmode="decimal" aria-label="Servings" value="${C.fmt(n * S.k)}"><button data-act="serve" data-n="1" aria-label="More servings">+</button><span class="grow">${esc(unitOf(r))}</span></div>${S.k !== 1 ? `<div class="row"><span class="grow">Resized from ${r.est ? 'about ' : ''}${C.fmt(n)}. Amounts written inside the steps stay as they were.</span><button class="txt" data-act="scale" data-k="1">Reset</button></div>` : r.est ? '<div>This is an estimate.</div>' : ''}</div>` : `<form class="serv" id="servask"><label class="f">How many does this serve?<span class="row" style="flex-wrap:nowrap;display:flex"><input id="servset" inputmode="numeric" placeholder="4" style="width:90px"><button>Set</button></span></label><span>Then you can resize the ingredients for any number of people.</span></form>`}${p ? mealNote(p) : ''}${ingHtml(r, S.k, 'i', p)}` : ''}</div>
   <div>${r.steps.length ? `<h3>Steps</h3><ol class="steps">${r.steps.map(s => isHead(s) ? `<li class="h">${esc(s)}</li>` : `<li>${stepHtml(s)}</li>`).join('')}</ol>` : ''}${r.notes ? `<h3>Notes</h3><div class="notes">${esc(r.notes)}</div>` : ''}${r.source ? `<p style="margin-top:16px;overflow-wrap:anywhere">From ${link ? `<a href="${esc(r.source)}" style="color:var(--hot)">${esc(r.source.replace(/^https:\/\/(www\.)?/, '').split('/')[0])}</a>` : esc(r.source)}</p>` : ''}${r.tags.length ? `<div class="chips" style="margin-top:16px">${r.tags.map(t => `<button data-act="gotag" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</div></div>`);
 }
@@ -662,13 +663,34 @@ function pickMeal(d) {
 const aisleBox = () => { box(`<h2>Arrange aisles</h2><p style="margin-top:8px">Put them in the order you walk your store. The list follows this order.</p><ul class="pickl">${S.meta.aisles.map((a, i) => `<li class="row" style="flex-wrap:nowrap;border-bottom:1px solid var(--line)"><span class="grow">${esc(a)}</span><button style="width:auto;border:0;color:var(--hot)" data-act="mvaisle" data-i="${i}" data-n="-1" ${i ? '' : 'disabled'}>Up</button><button style="width:auto;border:0;color:var(--hot)" data-act="mvaisle" data-i="${i}" data-n="1" ${i < S.meta.aisles.length - 1 ? '' : 'disabled'}>Down</button></li>`).join('')}</ul><form id="na" class="row" style="flex-wrap:nowrap"><input id="naname" placeholder="Add an aisle, like Deli" aria-label="New aisle name"><button>Add</button></form><button class="go" data-act="close" style="margin-top:14px">Done</button>`); $('na').onsubmit = e => { e.preventDefault(); const v = $('naname').value.trim(); if (v && !S.meta.aisles.includes(v)) putMeta({aisles: [...S.meta.aisles, v]}); aisleBox(); }; };
 
 // ---------- cooking ----------
-let lock = null, ck = null;
+let ck = null;
+// ---------- keeping the screen on ----------
+// Start cooking always holds the screen on. "Keep screen on" does it for any open recipe, and the choice stays on this device.
+// The phone drops the hold when the app is hidden, and some only allow it right after a tap, so it is asked for again on return and on each tap until it takes.
+let lock = null, asking = false;
+const wantAwake = () => !!ck || (awake && S.view === 'recipe' && !!byId(S.rid) && !isTip(byId(S.rid)));
+async function holdScreen() { // true when the screen is being held on
+  if (!wantAwake()) { const l = lock; lock = null; l?.release().catch(() => {}); return false; }
+  if (lock) return true;
+  if (asking || !navigator.wakeLock || document.visibilityState !== 'visible') return false;
+  asking = true;
+  try { const l = await navigator.wakeLock.request('screen'); if (l.released) return false; lock = l; l.addEventListener('release', () => { if (lock === l) lock = null; }); } catch { return false; } finally { asking = false; }
+  return wantAwake() || holdScreen(); // the recipe may have been closed while the phone was answering
+}
+async function setAwake(on) {
+  awake = on; const ok = holdScreen(); render(); // asked for before anything else, while the tap still counts
+  if (on && !await ok) { if (!awake || !wantAwake()) return; awake = false; render(); return toast(navigator.wakeLock ? 'No dice, hon. The screen can’t be kept on here right now. Low battery or this app’s settings can block it.' : 'No dice, hon. This browser can’t keep the screen on. Updating your phone may fix it.'); }
+  try { localStorage.setItem('rb-awake', on ? '1' : ''); } catch {}
+  toast(on ? 'I’ll leave the light on, hon. Your screen stays on while a recipe is open.' : 'Lights out, hon. Your screen will turn off like usual.');
+}
+document.addEventListener('visibilitychange', () => { holdScreen(); });
+document.addEventListener('click', () => { holdScreen(); });
 function drawCook() {
   const {r, i, st} = ck;
   $('cook').innerHTML = `<div class="ckb"><strong class="grow">${esc(r.title)}</strong><span>${i + 1} of ${st.length}</span><button data-act="endcook">Close</button></div><div class="ck"><div><p class="big">${stepHtml(st[i])}</p></div><div class="side"><h3>Ingredients${S.k !== 1 ? ` for ${C.fmt(baseN(r) * S.k)}` : ''}</h3>${ingHtml(r, S.k, 'c')}</div></div><div class="ckb"><button data-act="ckgo" data-n="-1" ${i ? '' : 'disabled'}>Back</button><button class="go" data-act="ckgo" data-n="1">${i < st.length - 1 ? 'Next step' : 'Finish'}</button></div>`; drawTimers();
 }
-const endCook = () => { ck = null; $('cook').close(); lock?.release?.().catch(() => {}); lock = null; };
-$('cook').addEventListener('close', () => { ck = null; drawTimers(); });
+const endCook = () => { ck = null; $('cook').close(); };
+$('cook').addEventListener('close', () => { ck = null; drawTimers(); holdScreen(); });
 const T = []; let actx, tick;
 const tEl = $('timers');
 function drawTimers() {
@@ -889,7 +911,7 @@ const A = {
     b.disabled = false; b.textContent = said;
   },
   ephoto: () => $('e-file').click(), rmphoto: b => { S.edit.photos.splice(+b.dataset.i, 1); drawPhotos(); },
-  cook: () => { const r = byId(S.rid); ck = {r, i: 0, st: r.steps.filter(s => !isHead(s))}; if (!ck.st.length) return; drawCook(); $('cook').showModal(); drawTimers(); navigator.wakeLock?.request('screen').then(l => { lock = l; }, () => {}); },
+  cook: () => { const r = byId(S.rid); ck = {r, i: 0, st: r.steps.filter(s => !isHead(s))}; if (!ck.st.length) return; drawCook(); $('cook').showModal(); drawTimers(); holdScreen(); }, awake: () => setAwake(!awake),
   ckgo: b => { const i = ck.i + +b.dataset.n; if (i >= ck.st.length) return endCook(); ck.i = i; drawCook(); }, endcook: endCook,
   timer: b => b.dataset.lo ? askTime(+b.dataset.lo, +b.dataset.s, b.textContent) : timer(+b.dataset.s), stoptimer: b => { T.splice(T.findIndex(t => t.id === b.dataset.id), 1); drawTimers(); },
   app: b => setApp(b.dataset.s), pick: () => $('m-pick').click(), rmmat: b => { OUT.files.splice(+b.dataset.i, 1); drawMat(); },
