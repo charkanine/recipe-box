@@ -330,13 +330,27 @@ function drawTips() {
     return tipHit(q, r.title) ? [r, all.slice(0, 8), true] : [r, m, false]; }).filter(x => x[1].length || x[2]);
   html($('tiplist'), F.length ? F.map(([r, m]) => `<div class="tipf"><h3><a href="#recipe-${esc(r.id)}">${esc(r.title)}</a></h3>${m.map(([n, l]) => { const x = row(l); return `<div class="tr"><span>${esc(x[0])}${n ? `<small>${esc(n)}</small>` : ''}</span><b>${esc(x[1])}</b></div>`; }).join('')}</div>`).join('') : '<p class="soft" style="padding:24px 0">I’ve got no tips on that one, hon. Try one word, like salmon or rice.</p>');
 }
+// Microwave time calculator, on the wattage guide only. Your own watts are remembered on this device.
+const MWBOX = `<div class="mwc" id="mwc"><h3>Time Calculator</h3><div class="mwf"><label>Recipe’s watts<input id="mw-r" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="1100"></label><label>Your watts<input id="mw-y" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="700"></label><label>Recipe’s minutes<input id="mw-m" inputmode="decimal" autocomplete="off" maxlength="4" placeholder="0"></label><label>Seconds<input id="mw-s" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="0"></label></div><p class="mwo" id="mwo" role="status"></p></div>`;
+const mwNum = id => { const v = $(id).value.replace(/[,\s]/g, ''); return !v ? 0 : /^(\d+\.?\d*|\.\d+)$/.test(v) ? +v : NaN; };
+function mwCalc() {
+  const [r, y, m, s] = ['mw-r', 'mw-y', 'mw-m', 'mw-s'].map(mwNum), t = m * 60 + s, bad = w => w && (w < 300 || w > 3000);
+  const say = [r, y, m, s].some(Number.isNaN) ? 'Numbers only, hon.' : [r, y].some(bad) && ![$('mw-r'), $('mw-y')].includes(document.activeElement) ? 'Those watts look off, hon. Most microwaves are 600 to 1200.' : '';
+  if (say || !r || !y || !t || bad(r) || bad(y)) return html($('mwo'), say || 'Fill in the watts and the time, and I’ll do the math, hon.');
+  const n = Math.max(5, Math.round(t * r / y / 5) * 5), a = Math.floor(n / 60), b = n % 60; html($('mwo'), `Cook it for about <b>${[a && a + ' min', b && b + ' sec'].filter(Boolean).join(' ')}</b>`);
+}
+function mwStart() { // only when the box is new, so a redraw never wipes what was typed
+  const b = $('mwc'); if (!b || b.dataset.on) return; b.dataset.on = 1; try { $('mw-y').value = localStorage.getItem('rb-watts') || ''; } catch {}
+  b.oninput = b.onchange = () => { mwCalc(); const y = mwNum('mw-y'); try { if (y >= 300 && y <= 3000) localStorage.setItem('rb-watts', y); } catch {} }; mwCalc();
+}
 function drawTip(r, v) {
   const P = tipParts(r), link = /^https:\/\/\S+$/.test(r.source);
   html(v, `<div class="row"><button class="backb" data-act="back"><span aria-hidden="true">&lt;</span> Back</button><span class="grow"></span><button data-act="editr">Suggest a change</button><button data-act="copyr">Copy</button></div>
-  <h2 style="margin-top:22px">${esc(r.title)}</h2>${byLine(r)}${P[0] && !P[0].name ? `<div class="tipi">${P[0].lines.map(tipRow).join('')}</div>` : ''}
+  <h2 style="margin-top:22px">${esc(r.title)}</h2>${byLine(r)}${P[0] && !P[0].name ? `<div class="tipi">${P[0].lines.map(tipRow).join('')}</div>` : ''}${r.id === 'tip-microwave' ? MWBOX : ''}
   <div class="tipb">${P.filter(p => p.name).map(p => `<section><h3>${esc(p.name)}</h3>${p.extra ? `<p class="soft">${esc(p.extra.charAt(0).toUpperCase() + p.extra.slice(1))}</p>` : ''}${p.lines.map(tipRow).join('')}</section>`).join('')}</div>
   ${r.ingredients.length ? `<h3 style="margin-top:20px">You Need</h3><ul>${r.ingredients.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${r.steps.length ? `<ol class="steps" style="margin-top:22px">${r.steps.map(s => `<li>${stepHtml(s)}</li>`).join('')}</ol>` : ''}
   ${r.photos.length ? `<div class="shots">${r.photos.map(p => `<img alt="Original picture for ${esc(r.title)}" src="${esc(pid(p))}" data-act="zoom">`).join('')}</div>` : ''}${r.source ? `<p class="soft" style="margin-top:20px;overflow-wrap:anywhere">Source: ${link ? `<a href="${esc(r.source)}" target="_blank" rel="noopener" style="color:var(--hot)">${esc(r.source.replace(/^https:\/\/(www\.)?/, '').split('/')[0])}</a>` : esc(r.source)}</p>` : ''}`);
+  mwStart();
 }
 // The top of a recipe reads like a line on a menu: the name, dots, then the time where a price would be. Waiting time ("plus 2 hr to chill") goes on the line below.
 const timeOf = r => { const m = /^(.*?),? plus (.+)$/i.exec(r.time.trim()); return (m ? [m[1], 'plus ' + m[2]] : [r.time.trim(), '']).map(t => t.replace(/^About\b/, 'about')); };
