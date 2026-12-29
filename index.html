@@ -5,13 +5,14 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="description" content="Our family cookbook">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#c4161c">
+<meta name="theme-color" content="#c4161c"><meta name="color-scheme" content="only light">
 <meta name="apple-mobile-web-app-title" content="RecipeBox">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png?v=5"><link rel="icon" href="icon.svg?v=5" type="image/svg+xml"><link rel="alternate icon" href="icon-192.png?v=5">
 <style>
 /* A 1950s American kitchen cookbook: cherry-red cover, white pages, script titles, Clarendon text, aqua and mustard as the spot colours. */
-:root{color-scheme:light dark;--bg:light-dark(#fffefb,#241010);--ink:light-dark(#2a1512,#fbeee2);--soft:light-dark(#725751,#cfb0a6);--band:light-dark(#c4161c,#8e1218);--bandink:#fff;--field:light-dark(#fff,#1a0b0b);--line:light-dark(#e8d8d0,#573130);--panel:light-dark(#e2f2ef,#33201f);--hot:light-dark(#c4161c,#ff8a7c);--onhot:light-dark(#fff,#241010);--must:light-dark(#f7cb4d,#e3b233);--teal:light-dark(#0f6a63,#8fd6cc);--onteal:light-dark(#fff,#10211f);--script:'Oleo Script',Georgia,serif;--slab:Besley,'Century Schoolbook',Georgia,serif}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:only light;--bg:light-dark(#fffefb,#241010);--ink:light-dark(#2a1512,#fbeee2);--soft:light-dark(#725751,#cfb0a6);--band:light-dark(#c4161c,#8e1218);--bandink:#fff;--field:light-dark(#fff,#1a0b0b);--line:light-dark(#e8d8d0,#573130);--panel:light-dark(#e2f2ef,#33201f);--hot:light-dark(#c4161c,#ff8a7c);--onhot:light-dark(#fff,#241010);--must:light-dark(#f7cb4d,#e3b233);--teal:light-dark(#0f6a63,#8fd6cc);--onteal:light-dark(#fff,#10211f);--script:'Oleo Script',Georgia,serif;--slab:Besley,'Century Schoolbook',Georgia,serif}
+/* One look for everybody: always the light colours, even when the device is in dark mode. */
+:root,:root *{color-scheme:only light!important}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:16px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Jost,'Century Gothic',system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
