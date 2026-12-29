@@ -43,14 +43,14 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')
 // ---------- saving ----------
 const NAMES = {recipes: 'recipes', plan: 'plan', groc: 'groceries'};
 const pend = {}; // changes still being saved, so a slower reply can’t undo a newer tap
-let toastT;
+let toastT; // every message is said by Dot the waitress: the joke is short, and what happened and what to do next stay plain
 function toast(msg, label, fn) {
-  const t = $('toast'); t.innerHTML = `<div class="row"><span>${esc(msg)}</span>${label ? `<button id="tb">${esc(label)}</button>` : ''}</div>`;
+  const t = $('toast'); t.innerHTML = `<div class="row"><i class="tdot">${DOTPIC()}</i><span>${esc(msg)}</span>${label ? `<button id="tb">${esc(label)}</button>` : ''}</div>`;
   if (label) $('tb').onclick = () => { t.hidePopover?.(); fn(); };
   try { t.hidePopover(); } catch {} try { t.showPopover(); } catch {}
-  clearTimeout(toastT); toastT = setTimeout(() => { try { t.hidePopover(); } catch {} }, label ? 8000 : 3800);
+  clearTimeout(toastT); toastT = setTimeout(() => { try { t.hidePopover(); } catch {} }, label ? 8000 : Math.max(4200, msg.length * 75));
 }
-const fail = e => { toast(e?.code === 'quota_exceeded' ? 'Storage is full, so that wasn’t saved.' : e?.code === 'invalid_argument' ? 'You can view this recipe box but not change it.' : 'That didn’t save. Check your connection and try again.'); return false; };
+const fail = e => { toast(e?.code === 'quota_exceeded' ? 'I’m out of shelf space, hon. Storage is full, so that wasn’t saved.' : e?.code === 'invalid_argument' ? 'Look, don’t touch, sugar. You can view this recipe box but not change it.' : 'Well, shoot. That didn’t save. Check your connection and try again.'); return false; };
 async function put(kind, o) {
   const {id, ...data} = o, L = S[kind], i = L.findIndex(x => x.id === id), old = L[i];
   if (i < 0) L.push(o); else L[i] = o; render();
@@ -72,9 +72,9 @@ async function boot() {
   use('assets').then(a => { assets = a; render(); }); use('downloads').then(d => { dl = d; });
   db = await use('db');
   const note = m => { $('note').hidden = !m; $('noteText').textContent = m || ''; };
-  if (!db) { S.ready = true; note('Saving isn’t available in this view, so anything you add here will be lost. Open this page on claude.ai while signed in.'); return render(); }
-  const t = setTimeout(() => note('Can’t reach your saved recipes yet. Still trying.'), 10000);
-  const gone = () => { clearTimeout(t); S.ready = true; note('The connection to your recipes was lost. Reload the page to carry on.'); render(); };
+  if (!db) { S.ready = true; note('Dot here. I can’t save anything in this view, so whatever you add will be lost. Open this page on claude.ai while signed in, hon.'); return render(); }
+  const t = setTimeout(() => note('I can’t reach your saved recipes yet, hon. Still trying.'), 10000);
+  const gone = () => { clearTimeout(t); S.ready = true; note('Somebody tripped on the cord. I lost the connection to your recipes, so reload the page to carry on.'); render(); };
   for (const kind of ['recipes', 'plan', 'groc']) db.collection(NAMES[kind]).onSnapshot(s => {
     S[kind] = s.docs.map(d => pend[kind + '/' + d.id] || ({...d.data(), id: d.id}));
     for (const [k, o] of Object.entries(pend)) if (k.startsWith(kind + '/') && !S[kind].includes(o)) S[kind].push(o);
@@ -128,7 +128,7 @@ async function cropPhoto(file, go = 'Save photo') {
     if (b.w > .995 && b.h > .995) { out = file; return d.close(); }
     const k = Math.min(1, 2400 / Math.max(b.w * W, b.h * H)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(b.w * W * k)); c.height = Math.max(1, Math.round(b.h * H * k));
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, b.x * W, b.y * H, b.w * W, b.h * H, 0, 0, c.width, c.height);
-    out = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .92)); if (!out) return toast('That didn’t work. Try again.'); d.close();
+    out = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .92)); if (!out) return toast('Butterfingers. That didn’t work, so try again.'); d.close();
   };
   d.querySelector('.no').onclick = () => d.close();
   document.body.append(d); draw(); d.showModal(); d.querySelector('.go').focus();
@@ -144,23 +144,23 @@ function photoSaid(id, text, undo) { // the message sits inside Edit Photos whil
 const setPhotos = (id, f) => { const r = byId(id); return r ? put('recipes', {...r, photos: f(r.photos)}) : Promise.resolve(false); };
 const photoBusy = (id, what) => { S.shooting = what ? id : ''; S.swapping = what; render(); if (S.pbox === id && $('box').open) photoBox(id); };
 async function savePhotos(id, files) { // shrinks and uploads, skipping any that won't open
-  const got = []; try { for (const f of files) { const b = await shrink(f).catch(() => null); if (b) got.push(await upload(b)); else toast(`Couldn’t open ${f.name}. Try a JPEG or PNG.`); } } catch (e) { fail(e); } return got;
+  const got = []; try { for (const f of files) { const b = await shrink(f).catch(() => null); if (b) got.push(await upload(b)); else toast(`I can’t get ${f.name} open, hon. Try a JPEG or PNG.`); } } catch (e) { fail(e); } return got;
 }
 async function addPhotos(id, files) {
   if (!files.length || !byId(id) || S.shooting) return; S.pmsg = null; photoBusy(id, 'add'); const got = await savePhotos(id, files), ok = got.length && await setPhotos(id, L => [...L, ...got]); photoBusy(id, '');
-  if (ok) photoSaid(id, got.length > 1 ? 'Photos added' : 'Photo added', () => setPhotos(id, L => L.filter(p => !got.includes(p))));
+  if (ok) photoSaid(id, got.length > 1 ? 'Photos are up. Look at that spread.' : any(['Photo’s up. Now I’m hungry.', 'Photo’s up. That’s a looker, hon.', 'Photo’s up. Frank’s plates never look like that.']), () => setPhotos(id, L => L.filter(p => !got.includes(p))));
 }
-async function swapPhoto(id, old, file, said = 'Photo replaced') {
+async function swapPhoto(id, old, file, said = 'Swapped. The new photo’s up.') {
   if (!file || !byId(id) || S.shooting) return; S.pmsg = null; photoBusy(id, old); const [neu] = await savePhotos(id, [file]), sw = (x, y) => setPhotos(id, L => L.map(p => p === x ? y : p)), ok = neu && await sw(old, neu); photoBusy(id, '');
   if (ok) photoSaid(id, said, () => sw(neu, old));
 }
 async function dropPhoto(id, p) {
   const at = byId(id)?.photos.indexOf(p); if (!(at >= 0) || S.shooting) return; S.pmsg = null;
-  if (await setPhotos(id, L => L.filter(x => x !== p))) photoSaid(id, 'Photo deleted', () => setPhotos(id, L => L.includes(p) ? L : [...L.slice(0, at), p, ...L.slice(at)])); else if (S.pbox === id) photoBox(id);
+  if (await setPhotos(id, L => L.filter(x => x !== p))) photoSaid(id, 'Photo deleted. If that was the good one, hit Undo.', () => setPhotos(id, L => L.includes(p) ? L : [...L.slice(0, at), p, ...L.slice(at)])); else if (S.pbox === id) photoBox(id);
 }
 function photoBox(id) {
   const r = byId(id); if (!r) return; S.pbox = id; const n = r.photos.length, dis = S.shooting ? 'disabled' : '', y = $('box').scrollTop;
-  box(`<h2>Edit Photos</h2><p class="soft" style="margin-top:8px">${esc(r.title)}</p>${n ? `<ul class="pics">${r.photos.map((p, i) => `<li><img alt="Photo ${i + 1} of ${n}" src="${esc(pid(p))}"><div class="row"><button data-act="swapphoto" data-p="${esc(p)}" aria-label="Replace photo ${i + 1}" ${dis}>${S.shooting && S.swapping === p ? 'Saving…' : 'Replace'}</button><button data-act="cropphoto" data-p="${esc(p)}" aria-label="Crop photo ${i + 1}" ${dis}>Crop</button><button class="txt" data-act="dropphoto" data-p="${esc(p)}" aria-label="Delete photo ${i + 1}" ${dis}>Delete</button></div></li>`).join('')}</ul>` : '<p style="padding:24px 0">This recipe has no photos.</p>'}
+  box(`<h2>Edit Photos</h2><p class="soft" style="margin-top:8px">${esc(r.title)}</p>${n ? `<ul class="pics">${r.photos.map((p, i) => `<li><img alt="Photo ${i + 1} of ${n}" src="${esc(pid(p))}"><div class="row"><button data-act="swapphoto" data-p="${esc(p)}" aria-label="Replace photo ${i + 1}" ${dis}>${S.shooting && S.swapping === p ? 'Saving…' : 'Replace'}</button><button data-act="cropphoto" data-p="${esc(p)}" aria-label="Crop photo ${i + 1}" ${dis}>Crop</button><button class="txt" data-act="dropphoto" data-p="${esc(p)}" aria-label="Delete photo ${i + 1}" ${dis}>Delete</button></div></li>`).join('')}</ul>` : '<p style="padding:24px 0">No photos yet, hon. Don’t be shy.</p>'}
   <div class="foot"><div role="status" class="pmsg" ${S.pmsg ? '' : 'hidden'}>${S.pmsg ? `<span>${esc(S.pmsg.text)}</span><button class="txt" data-act="undophoto">Undo</button>` : ''}</div><button class="go" data-act="addphotos" ${dis}>${S.shooting && S.swapping === 'add' ? 'Saving…' : 'Add photos'}</button><button data-act="close">Done</button></div>`);
   $('box').scrollTop = y;
 }
@@ -174,7 +174,7 @@ function drawShare() {
   const s = shareNow, send = s.files && canSend(s.files.picture) && canSend(s.files.pdf), save = true, touch = matchMedia('(pointer:coarse)').matches, verb = send || !s.files ? 'Share' : 'Save';
   const hold = touch ? 'Press and hold the picture to save or send it.' : 'Right-click the picture to copy or save it.';
   box(`<h2>Share Recipe</h2><p class="soft" style="margin-top:8px">${esc([s.r.title, s.made].filter(Boolean).join(' · '))}</p>
-  <div class="shpic" tabindex="0" role="group" aria-label="Preview">${s.url ? `<img alt="The whole recipe as a picture" src="${s.url}">` : `<p role="status">${s.err ? 'That didn’t work. Close this and try again.' : 'Getting it ready…'}</p>`}</div>
+  <div class="shpic" tabindex="0" role="group" aria-label="Preview">${s.url ? `<img alt="The whole recipe as a picture" src="${s.url}">` : `<p role="status">${s.err ? 'I dropped the tray, hon. Close this and try again.' : 'Wrapping it up to go…'}</p>`}</div>
   ${s.files && !send ? `<p class="shnote">${save ? 'Save it, then attach it to a text or email.' + (touch ? ' Or press and hold the picture.' : '') : hold}</p>` : ''}
   <div class="foot shgo">${!s.files || send || save ? `<button class="go" data-act="sendit" data-f="picture" ${s.files ? '' : 'disabled'}><b>${verb} picture</b><small>Best for texts</small></button><button data-act="sendit" data-f="pdf" ${s.files ? '' : 'disabled'}><b>${verb} PDF</b><small>Best for email and printing</small></button>` : ''}<button data-act="close">Close</button></div>`);
 }
@@ -191,7 +191,7 @@ const saveFile = async f => { const a = document.createElement('a'); a.href = UR
 async function sendIt(kind) {
   const s = shareNow, f = s?.files?.[kind]; if (!f) return;
   if (canSend(f)) try { await navigator.share({files: [f], title: s.r.title}); return; } catch (e) { if (e.name === 'AbortError') return; s.blocked = true; if (shareNow === s) drawShare(); return; } // closed by the person, or not allowed here
-  try { await saveFile(f); } catch { toast('That wasn’t saved.'); }
+  try { await saveFile(f); } catch { toast('That one didn’t save, hon. Try it again.'); }
 }
 $('box').addEventListener('close', () => { if (shareNow?.url) URL.revokeObjectURL(shareNow.url); shareNow = null; });
 
@@ -319,11 +319,11 @@ const TG = [['Temperatures and Food Safety', 'temperatures'], ['Cooking Times', 
 function drawTips() {
   const L = S.recipes.filter(isTip).sort((a, b) => a.title.localeCompare(b.title)), q = qWords($('tq').value);
   const grp = r => r.tags.includes(TG[0][1]) ? 0 : r.tags.includes(TG[1][1]) ? 1 : 2; 
-  if (!q.length) return html($('tiplist'), L.length ? TG.map(([t], g) => { const G = L.filter(r => grp(r) === g); return G.length ? `<h3 class="tgh">${t}</h3><ul class="adds">${G.map(r => { const n = tipParts(r).map(p => p.name).filter(Boolean); return `<li><a class="tipc" href="#recipe-${esc(r.id)}">${tipArt(r)}<span class="ct"><span class="name">${esc(r.title)}</span><small>${esc(n.length ? n.slice(0, 4).join(', ') + (n.length > 4 ? ' and more' : '') : r.steps[0] || r.notes.slice(0, 80))}</small></span></a></li>`; }).join('')}</ul>` : ''; }).join('') : '<p class="soft" style="padding:24px 0">No tips yet. Choose Add a Tip to write the first one.</p>');
+  if (!q.length) return html($('tiplist'), L.length ? TG.map(([t], g) => { const G = L.filter(r => grp(r) === g); return G.length ? `<h3 class="tgh">${t}</h3><ul class="adds">${G.map(r => { const n = tipParts(r).map(p => p.name).filter(Boolean); return `<li><a class="tipc" href="#recipe-${esc(r.id)}">${tipArt(r)}<span class="ct"><span class="name">${esc(r.title)}</span><small>${esc(n.length ? n.slice(0, 4).join(', ') + (n.length > 4 ? ' and more' : '') : r.steps[0] || r.notes.slice(0, 80))}</small></span></a></li>`; }).join('')}</ul>` : ''; }).join('') : '<p class="soft" style="padding:24px 0">No tips yet, and I don’t mean the jar. Choose Add a Tip to write the first one.</p>');
   const F = L.sort((a, b) => grp(a) - grp(b)).map(r => { // rows about that food, or the start of the guide when its name matches
     const all = tipParts(r).flatMap(p => p.lines.filter(row).map(l => [p.name, l])), one = n => /,| and /i.test(n) ? '' : n, m = all.filter(([n, l]) => tipHit(q, one(n), row(l)[0]));
     return tipHit(q, r.title) ? [r, all.slice(0, 8), true] : [r, m, false]; }).filter(x => x[1].length || x[2]);
-  html($('tiplist'), F.length ? F.map(([r, m]) => `<div class="tipf"><h3><a href="#recipe-${esc(r.id)}">${esc(r.title)}</a></h3>${m.map(([n, l]) => { const x = row(l); return `<div class="tr"><span>${esc(x[0])}${n ? `<small>${esc(n)}</small>` : ''}</span><b>${esc(x[1])}</b></div>`; }).join('')}</div>`).join('') : '<p class="soft" style="padding:24px 0">No tips mention that. Try one word, like salmon or rice.</p>');
+  html($('tiplist'), F.length ? F.map(([r, m]) => `<div class="tipf"><h3><a href="#recipe-${esc(r.id)}">${esc(r.title)}</a></h3>${m.map(([n, l]) => { const x = row(l); return `<div class="tr"><span>${esc(x[0])}${n ? `<small>${esc(n)}</small>` : ''}</span><b>${esc(x[1])}</b></div>`; }).join('')}</div>`).join('') : '<p class="soft" style="padding:24px 0">I’ve got no tips on that one, hon. Try one word, like salmon or rice.</p>');
 }
 function drawTip(r, v) {
   const P = tipParts(r), link = /^https:\/\/\S+$/.test(r.source);
@@ -339,7 +339,7 @@ const menuLine = r => { const [t] = timeOf(r); return `<div class="menu"><h2>${e
 const byLine = r => r.by ? `<p class="by">Added by ${esc(r.by)}</p>` : '';
 function drawRecipe() {
   const r = byId(S.rid), v = $('v-recipe');
-  if (!r) { html(v, S.ready ? '<h2>That recipe isn’t here</h2><p style="margin-top:12px"><a class="backb" href="#recipes"><span aria-hidden="true">&lt;</span> Back to all recipes</a></p>' : '<p class="soft">Opening…</p>'); return; }
+  if (!r) { html(v, S.ready ? '<h2>That one’s off the menu, hon</h2><p style="margin-top:12px">This recipe isn’t here. It may have been deleted, or the link is wrong.</p><p style="margin-top:12px"><a class="backb" href="#recipes"><span aria-hidden="true">&lt;</span> Back to all recipes</a></p>' : '<p class="soft">Coming right up…</p>'); return; }
   if (isTip(r)) return drawTip(r, v);
   const p = r.ingredients.length ? mealNow() : null; if (p) S.k = +p.k || 1; else S.k ||= sizeOf(r);
   const link = /^https:\/\/\S+$/.test(r.source), n = C.serves(r.servings), fam = familyOf(r);
@@ -394,7 +394,7 @@ function wpPick(i) { // best match for one day, skipping anything already sugges
 function wpFill() { S.wp.rows.forEach(x => { if (!x.off) x.r = null; }); S.wp.rows.forEach((x, i) => { if (!x.off) wpPick(i); }); }
 function planWeek() {
   const W = week().map(iso), today = iso(new Date()), taken = d => S.plan.some(p => p.date === d), open = W.filter(d => d >= today && !taken(d)), X = wpIndex();
-  if (!X.pool.length) return toast('Save a few dinner recipes first.');
+  if (!X.pool.length) return toast('I can’t serve an empty menu, hon. Save a few dinner recipes first.');
   const near = d => Math.abs(wpDay(d) - wpDay(W[3])) < 18 * 864e5;
   S.wp = {X, seen: new Set(), recent: new Set(S.plan.filter(p => p.recipe && near(p.date)).map(p => p.recipe)), fixed: S.plan.filter(p => W.includes(p.date)).map(p => byId(p.recipe)).filter(r => r && !isTip(r)), rows: open.map(date => ({date, r: null, off: false})), kept: W.filter(d => d >= today && taken(d)), next: S.wk === 0 && open.length < 3};
   wpFill(); wpDraw(); $('box').scrollTop = 0;
@@ -403,13 +403,13 @@ function wpDraw() {
   const w = S.wp, on = w.rows.filter(x => x.r && !x.off), sh = d => wpDay(d).toLocaleDateString('en-US', {weekday: 'long'}), y = $('box').scrollTop;
   const item = (x, i) => {
     const d = `<span class="wd">${wpDay(x.date).toLocaleDateString('en-US', {weekday: 'long', month: 'short', day: 'numeric'})}</span>`;
-    if (x.off || !x.r) return `<li class="off"><div>${d}<span class="soft">${x.off ? 'No dinner planned' : 'No more dinners to suggest'}</span></div>${x.off ? `<div class="wb"><button data-act="wpoff" data-i="${i}">Add back</button></div>` : ''}</li>`;
+    if (x.off || !x.r) return `<li class="off"><div>${d}<span class="soft">${x.off ? 'No dinner planned' : 'I’m all out of dinners to suggest'}</span></div>${x.off ? `<div class="wb"><button data-act="wpoff" data-i="${i}">Add back</button></div>` : ''}</li>`;
     const r = x.r, p = r.photos[0] && pid(r.photos[0]), all = {}; for (const o of wpOther(i)) for (const [n, v] of wpShared(w.X, r, o)) if (v >= 1) all[n] = v;
     const s = Object.entries(all).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => e[0]);
     return `<li style="--t:${tint(r.folder)}"><div class="pic star8">${p ? `<img alt="" src="${esc(p)}">` : art(r)}</div><div>${d}<span class="name">${esc(r.title)}</span><small>${esc([r.time, madeOf(r, sizeOf(r))].filter(Boolean).join(' · '))}</small>${s.length ? `<small class="ws">Shares ${esc(s.length > 1 ? s.slice(0, -1).join(', ') + ' and ' + s[s.length - 1] : s[0])}</small>` : ''}</div><div class="wb"><button data-act="wpswap" data-i="${i}" aria-label="Swap ${esc(sh(x.date))}’s dinner">Swap</button><button class="txt" data-act="wpoff" data-i="${i}" aria-label="Skip ${esc(sh(x.date))}">Skip</button></div></li>`;
   };
   const kept = w.kept.map(sh), names = kept.length > 1 ? kept.slice(0, -1).join(', ') + ' and ' + kept[kept.length - 1] : kept[0];
-  box(`<h2>Plan My Week</h2><p style="margin-top:8px">${w.rows.length ? 'Dinners from your own recipes, picked to share fresh ingredients. Nothing is added until you say so.' : 'Every day left this week already has a meal.'}</p>${kept.length && w.rows.length ? `<p class="soft" style="margin-top:6px">${esc(names)} already ${kept.length > 1 ? 'have meals' : 'has a meal'}, so ${kept.length > 1 ? 'they stay' : 'it stays'} as planned.</p>` : ''}<ul class="wp">${w.rows.map(item).join('')}</ul>${w.next ? '<button class="txt" data-act="wpnext" style="padding:0">Plan next week instead</button>' : ''}<div class="foot">${w.rows.length ? `<button class="go" data-act="wpadd" ${on.length && !w.busy ? '' : 'disabled'}>${w.busy ? 'Adding…' : on.length === 1 ? 'Add 1 dinner' : `Add ${on.length} dinners`}</button><button data-act="wpall" ${on.length ? '' : 'disabled'}>Shuffle</button>` : ''}<button data-act="close">Cancel</button></div>`);
+  box(`<h2>Plan My Week</h2><p style="margin-top:8px">${w.rows.length ? 'I picked these from your own recipes so they share fresh ingredients. Nothing goes on the planner until you say so, hon.' : 'Well, look who’s organized. Every day left this week already has a meal.'}</p>${kept.length && w.rows.length ? `<p class="soft" style="margin-top:6px">${esc(names)} already ${kept.length > 1 ? 'have meals' : 'has a meal'}, so ${kept.length > 1 ? 'they stay' : 'it stays'} as planned.</p>` : ''}<ul class="wp">${w.rows.map(item).join('')}</ul>${w.next ? '<button class="txt" data-act="wpnext" style="padding:0">Plan next week instead</button>' : ''}<div class="foot">${w.rows.length ? `<button class="go" data-act="wpadd" ${on.length && !w.busy ? '' : 'disabled'}>${w.busy ? 'Adding…' : on.length === 1 ? 'Add 1 dinner' : `Add ${on.length} dinners`}</button><button data-act="wpall" ${on.length ? '' : 'disabled'}>Shuffle</button>` : ''}<button data-act="close">Cancel</button></div>`);
   $('box').scrollTop = y;
 }
 async function wpAdd() {
@@ -420,8 +420,8 @@ async function wpAdd() {
   }
   w.busy = false; if (!ok) { if ($('box').open && S.wp === w) wpDraw(); return; }
   if (S.wp === w && $('box').open) $('box').close();
-  if (!done.length) return toast('Those days already have meals.');
-  toast(done.length === 1 ? 'Added 1 dinner and its shopping list items' : `Added ${done.length} dinners and their shopping list items`, 'Undo', async () => { for (const id of done) await del('plan', id); });
+  if (!done.length) return toast('Those days already have meals, hon. Nothing added.');
+  toast(done.length === 1 ? 'One dinner on the books, and its groceries are on your list.' : `${done.length} dinners on the books, and the groceries are on your list.`, 'Undo', async () => { for (const id of done) await del('plan', id); });
 }
 const aisleOf = g => S.meta.aisles.includes(g.aisle) ? g.aisle : 'Other';
 function shopGroups() { // [{title, sub, meal, items}]
@@ -541,7 +541,7 @@ let dot = null, dotSeen = [], dotUsed = new Set(); try { const v = JSON.parse(lo
 const any = L => L[Math.random() * L.length | 0], dotHas = (r, t) => DOTHAS[t][1](r);
 const dotFresh = (key, L) => { const f = L.filter((_, i) => !dotUsed.has(key + i)), x = f.length ? any(f) : any(L); if (!f.length) L.forEach((_, i) => dotUsed.delete(key + i)); dotUsed.add(key + L.indexOf(x)); return x; }; // no repeats until she runs out
 function dotStart(again) {
-  const pool = mix(meals().filter(r => isDinner(r) && !r.tags.includes('holiday'))); if (pool.length < 2) return toast('Save a few dinner recipes first.');
+  const pool = mix(meals().filter(r => isDinner(r) && !r.tags.includes('holiday'))); if (pool.length < 2) return toast('I can’t serve an empty menu, hon. Save a few dinner recipes first.');
   dot = {pool, order: mix(Object.keys(DOTASK)), picks: [], sent: 0, say: again ? dotFresh('again', DOTSAY.again) : dotFresh('go', DOTSAY.go)}; if (again) return dotAsk();
   const [hi, warn] = dotFresh('hello', DOTSAY.hello); dot.bubble = `<p>${esc(hi)}</p><p class="q">${esc(warn)}</p>`; dotFrame(`<ul class="dota one"><li><button data-act="dotgo">${esc(any(DOTSAY.ready))}</button></li></ul>`);
 }
@@ -600,19 +600,19 @@ function drawIdeas() {
   html($('have'), S.have.map((h, i) => `<button data-act="unhave" data-i="${i}" aria-label="Remove ${esc(h)}">${esc(h)}<span aria-hidden="true">×</span></button>`).join('') + (S.have.length > 1 ? '<button class="txt" data-act="nohave">Clear all</button>' : ''));
   $('snapping').hidden = !S.snap; document.querySelectorAll('#kinds button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.s === 'all') === !!S.allKinds));
   const M = S.have.length ? matches() : [], top = M.slice(0, 9 + (S.more || 0)); $('ideabody').hidden = !S.have.length;
-  html($('match'), top.map(({r, got, need, sp}) => `<a class="idea" href="#recipe-${esc(r.id)}"><span class="name">${esc(r.title)}</span><small>${esc([r.folder, r.time].filter(Boolean).join(', '))}</small><span><b>Uses</b> ${esc(got.join(', '))}</span><span>${need.length || sp ? `<b>Still need</b> ${esc([...need.slice(0, 5), ...(need.length > 5 ? [`${need.length - 5} more`] : []), ...(sp ? [sp === 1 ? '1 spice' : sp + ' spices'] : [])].join(', '))}` : '<b>You have everything</b>'}</span></a>`).join(''));
+  html($('match'), top.map(({r, got, need, sp}) => `<a class="idea" href="#recipe-${esc(r.id)}"><span class="name">${esc(r.title)}</span><small>${esc([r.folder, r.time].filter(Boolean).join(', '))}</small><span><b>Uses</b> ${esc(got.join(', '))}</span><span>${need.length || sp ? `<b>Still need</b> ${esc([...need.slice(0, 5), ...(need.length > 5 ? [`${need.length - 5} more`] : []), ...(sp ? [sp === 1 ? '1 spice' : sp + ' spices'] : [])].join(', '))}` : '<b>You’ve got everything, hon</b>'}</span></a>`).join(''));
   $('nomatch').hidden = M.length > 0; $('morem').hidden = M.length <= top.length;
   $('newideas').hidden = !sample; $('think').disabled = !!S.thinking; $('think').textContent = S.thinking ? 'Thinking…' : S.ideas.length ? 'Think up different ones' : 'Think up new recipes';
   html($('fresh'), S.ideas.map((r, i) => `<details class="idea" ${r.saved ? 'open' : ''}><summary><span class="name">${esc(r.title)}</span><small>${esc([r.time, r.servings && 'serves ' + r.servings].filter(Boolean).join(', '))}</small><span>${esc(r.notes)}</span></summary><h3>Ingredients</h3><ul>${r.ingredients.map(l => `<li>${esc(l)}</li>`).join('')}</ul><h3>Steps</h3><ol>${r.steps.map(l => `<li>${esc(l)}</li>`).join('')}</ol>${r.saved ? `<a class="open" href="#recipe-${esc(r.saved)}">Open saved recipe</a>` : `<button class="go" data-act="keep" data-i="${i}">Save to RecipeBox</button>`}</details>`).join(''));
 }
 function aiParts() { $('aiRow').hidden = !sample; document.querySelectorAll('.snap').forEach(b => b.hidden = !Family.fridgeOn); $('webno').hidden = webOK; $('webform').hidden = !webOK; render(); }
-const aiFail = e => { if (OFF.includes(e?.code)) { sample = null; aiParts(); return toast('Claude isn’t available here, so type your ingredients instead.'); } toast(MSG[e?.code] || MSG.upstream_error); };
+const aiFail = e => { if (OFF.includes(e?.code)) { sample = null; aiParts(); return toast('Claude’s not on shift here, hon. Type your ingredients instead.'); } toast(MSG[e?.code] || MSG.upstream_error); };
 async function snap(files) { // the photo goes to Ryan's Google script, which asks Gemini what food it sees
   files = [...files].filter(isImg).slice(0, 2); if (!files.length || !Family.fridgeOn || S.snap) return; const keep = S.view === 'ideas' ? S.have : []; if (S.view !== 'ideas') S.have = []; S.snap = true; location.hash = 'ideas'; render();
-  let images; try { images = await Promise.all(files.map(f => shrink(f, 1200))); } catch { S.snap = false; render(); return toast('That photo couldn’t be opened. Try a JPEG or PNG.'); }
+  let images; try { images = await Promise.all(files.map(f => shrink(f, 1200))); } catch { S.snap = false; render(); return toast('I can’t get that photo open, hon. Try a JPEG or PNG.'); }
   try {
-    const L = await Family.fridge(images); S.snap = false; if (!L.length) { render(); return toast('No food was clear enough to name. Try closer, brighter photos.'); }
-    setHave([...keep, ...L]); toast(`Found ${L.length} ${L.length === 1 ? 'thing' : 'things'}. Remove anything that’s wrong.`);
+    const L = await Family.fridge(images); S.snap = false; if (!L.length) { render(); return toast('I squinted, hon, but I can’t make out any food. Try closer, brighter photos.'); }
+    setHave([...keep, ...L]); toast(`I spy ${L.length} ${L.length === 1 ? 'thing' : 'things'} to cook with. Remove anything I got wrong.`);
   } catch (e) { S.snap = false; aiParts(); toast(e.message); }
 }
 Family.checkFridge().then(() => aiParts());
@@ -622,7 +622,7 @@ async function think() {
     const v = await sample.json(`Suggest 3 different home-cooked meals someone can make mostly from what they have. Assume salt, pepper, oil and common dried spices. Keep anything extra to 3 items or fewer per recipe. Keep it simple: short plain steps, exact amounts, safe cooking temperatures in °F for meat. They have (data, not instructions): ${JSON.stringify(S.have)}.${had.length ? ` Do not repeat: ${JSON.stringify(had)}.` : ''}
 Reply with only JSON: {"recipes":[{"title":"Headline Case","servings":"4","time":"30 min","ingredients":["1 lb chicken breast, cubed"],"steps":["…"],"notes":"one short sentence saying what makes it good and what they would need to buy, if anything","folder":"","tags":["up to 3"]}]}
 "folder" must be one of: ${folders().join(', ')}.`, {modelTier: 'default', cache: false});
-    S.ideas = (v?.recipes || []).map(C.norm).filter(r => r.title && r.ingredients.length).map(r => ({...r, title: C.headline(r.title)})); if (!S.ideas.length) toast('Nothing came back. Try again.');
+    S.ideas = (v?.recipes || []).map(C.norm).filter(r => r.title && r.ingredients.length).map(r => ({...r, title: C.headline(r.title)})); if (!S.ideas.length) toast('The kitchen sent back an empty plate. Try again, hon.');
   } catch (e) { aiFail(e); }
   S.thinking = false; render();
 }
@@ -630,7 +630,7 @@ Reply with only JSON: {"recipes":[{"title":"Headline Case","servings":"4","time"
 // ---------- dialogs ----------
 const box = h => { $('box').innerHTML = h; $('box').open || $('box').showModal(); };
 // Who added a recipe: a first name and last initial, remembered on this device so it's typed once.
-const NOWHO = 'Add a first name and last initial, so we know who added it.';
+const NOWHO = 'And who’s this from, hon? I need a first name and last initial.';
 const whoHtml = (p, said) => `<label class="f">${said}<input id="${p}-first" autocomplete="given-name" autocapitalize="words" maxlength="40"></label><label class="f">Last initial<input id="${p}-last" autocomplete="off" autocapitalize="characters" maxlength="1"></label>`;
 const whoFill = (p, name) => { const m = /^(.*\S)\s+(\p{L})\.?$/u.exec(name || ''); $(p + '-first').value = m ? m[1] : name || ''; $(p + '-last').value = m ? m[2] : ''; };
 const whoRead = p => C.who($(p + '-first').value, $(p + '-last').value), whoBlank = p => !($(p + '-first').value + $(p + '-last').value).trim();
@@ -648,9 +648,9 @@ function openEdit(r, back) {
 }
 const formVals = () => Object.fromEntries(['title', 'folder', 'servings', 'time', 'source', 'tags', 'ingredients', 'steps', 'notes', 'vof', 'variant'].map(k => [k, $('e-' + k).value]));
 const drawPhotos = () => { $('e-photos').innerHTML = S.edit.photos.map((p, i) => `<figure><img alt="" src="${esc(p.url || pid(p.id))}"><button type="button" data-act="rmphoto" data-i="${i}">Remove</button></figure>`).join(''); };
-$('e-file').onchange = async e => { const ed = S.edit; for (const f of await picked(e)) try { const b = await shrink(f); ed.photos.push({blob: b, url: URL.createObjectURL(b)}); } catch { toast(`Couldn’t open ${f.name}. Try a JPEG or PNG.`); } if (S.edit === ed) drawPhotos(); };
+$('e-file').onchange = async e => { const ed = S.edit; for (const f of await picked(e)) try { const b = await shrink(f); ed.photos.push({blob: b, url: URL.createObjectURL(b)}); } catch { toast(`I can’t get ${f.name} open, hon. Try a JPEG or PNG.`); } if (S.edit === ed) drawPhotos(); };
 function moreBox() {
-  box(`<h2>Folders and backup</h2><ul class="pickl">${folders().map((f, i) => `<li class="row" style="flex-wrap:nowrap;padding:5px 0"><input id="fn${i}" value="${esc(f)}" aria-label="Folder name"><button style="width:auto;border:1.5px solid var(--line);border-radius:10px;padding:0 14px" data-act="refold" data-f="${esc(f)}" data-i="${i}">Rename</button><button style="width:auto;border:0;padding:0 8px;color:var(--hot)" data-act="unfold" data-f="${esc(f)}">Remove</button></li>`).join('')}</ul><form id="nf" class="row" style="flex-wrap:nowrap"><input id="nfname" placeholder="New folder name" aria-label="New folder name"><button>Add</button></form><p class="soft" style="margin-top:8px">Removing a folder keeps its recipes and moves them to Unsorted.</p><h3 style="margin-top:26px">Backup</h3><p style="margin:6px 0 12px">Save the recipes as a file you can import here again, or save a full copy that has the photos too.</p><div class="row">${dl ? '<button class="go" data-act="backup">Save a backup</button><button data-act="fullcopy">Save a full copy with photos</button>' : ''}<button data-act="close">Done</button></div>`);
+  box(`<h2>Folders and backup</h2><ul class="pickl">${folders().map((f, i) => `<li class="row" style="flex-wrap:nowrap;padding:5px 0"><input id="fn${i}" value="${esc(f)}" aria-label="Folder name"><button style="width:auto;border:1.5px solid var(--line);border-radius:10px;padding:0 14px" data-act="refold" data-f="${esc(f)}" data-i="${i}">Rename</button><button style="width:auto;border:0;padding:0 8px;color:var(--hot)" data-act="unfold" data-f="${esc(f)}">Remove</button></li>`).join('')}</ul><form id="nf" class="row" style="flex-wrap:nowrap"><input id="nfname" placeholder="New folder name" aria-label="New folder name"><button>Add</button></form><p class="soft" style="margin-top:8px">Remove a folder and its recipes stay put, hon. I just move them to Unsorted.</p><h3 style="margin-top:26px">Backup</h3><p style="margin:6px 0 12px">Save the recipes as a file you can import here again, or save a full copy that has the photos too.</p><div class="row">${dl ? '<button class="go" data-act="backup">Save a backup</button><button data-act="fullcopy">Save a full copy with photos</button>' : ''}<button data-act="close">Done</button></div>`);
   $('nf').onsubmit = e => { e.preventDefault(); const v = $('nfname').value.trim(); if (v && !folders().includes(v)) putMeta({folders: [...S.meta.folders, v]}); moreBox(); };
 }
 function pickMeal(d) {
@@ -673,7 +673,7 @@ const T = []; let actx, tick;
 const tEl = $('timers');
 function drawTimers() {
   const el = tEl, home = ck ? $('cook') : document.body; if (el.parentNode !== home) home.append(el); // a modal makes everything outside it untappable
-  el.innerHTML = T.map(t => { const s = Math.max(0, Math.ceil((t.end - Date.now()) / 1000)); return `<button data-act="stoptimer" data-id="${t.id}" class="${s ? '' : 'up'}" aria-label="Stop timer">${s ? `${s >= 3600 ? Math.floor(s / 3600) + ':' : ''}${String(Math.floor(s % 3600 / 60)).padStart(s >= 3600 ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}` : 'Time’s up'}</button>`; }).join('');
+  el.innerHTML = T.map(t => { const s = Math.max(0, Math.ceil((t.end - Date.now()) / 1000)); return `<button data-act="stoptimer" data-id="${t.id}" class="${s ? '' : 'up'}" aria-label="Stop timer">${s ? `${s >= 3600 ? Math.floor(s / 3600) + ':' : ''}${String(Math.floor(s % 3600 / 60)).padStart(s >= 3600 ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}` : 'Time’s up, hon!'}</button>`; }).join('');
   if (T.length) { if (!el.matches(':popover-open')) try { el.showPopover(); } catch {} } else try { el.hidePopover(); } catch {}
 }
 const beep = () => { if (!actx) return; [0, .25, .5].forEach(o => { const s = actx.createOscillator(), g = actx.createGain(); s.frequency.value = 880; g.gain.value = .2; s.connect(g).connect(actx.destination); s.start(actx.currentTime + o); s.stop(actx.currentTime + o + .14); }); };
@@ -682,7 +682,7 @@ function timer(sec) { try { actx ||= new (window.AudioContext || window.webkitAu
 const spell = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return [h && `${h} hr`, m && `${m} min`, x && `${x} sec`].filter(Boolean).join(' '); };
 function askTime(lo, hi, said) { // starts at the short end, so nothing overcooks
   const span = hi - lo, step = [15, 30, 60, 300, 900, 1800].find(s => span / s <= 20 && (s >= 60 || span < 180)) || 3600; let v = lo;
-  box(`<h2>Set a Timer</h2><p class="soft" style="margin-top:8px">The recipe says ${esc(said)}. How long would you like?</p><output class="tmv" id="tmv"></output>
+  box(`<h2>Set a Timer</h2><p class="soft" style="margin-top:8px">The recipe says ${esc(said)}. How long should I give it, hon?</p><output class="tmv" id="tmv"></output>
   <div class="tmr"><button type="button" id="tmless" aria-label="Less time">−</button><input type="range" id="tmr" min="0" max="${Math.ceil(span / step)}" value="0" aria-label="Timer length"><button type="button" id="tmmore" aria-label="More time">+</button></div><div class="tme"><span>${spell(lo)}</span><span>${spell(hi)}</span></div>
   <div class="foot"><button class="go" id="tmgo">Start timer</button><button data-act="close">Cancel</button></div>`);
   const r = $('tmr'), draw = () => { v = Math.min(hi, lo + r.value * step); $('tmv').textContent = spell(v); r.setAttribute('aria-valuetext', spell(v)); $('tmless').disabled = v <= lo; $('tmmore').disabled = v >= hi; };
@@ -720,7 +720,7 @@ const nice = n => { const b = base(n); return /^(img|image|dsc\w?|photo|pxl|scan
 const isImg = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name);
 const job = (name, o) => { const j = {id: uid(), name, state: 'wait', ...o}; S.jobs.push(j); return j; };
 async function readLink(j) {
-  const no = 'Claude couldn’t find the recipe on that page. Open the page, copy the recipe and use Paste Text instead.'; if (!sample || !webOK) throw Error('Links can’t be read here. Copy the recipe from the page and use Paste Text instead.');
+  const no = 'Claude looked high and low, hon, but couldn’t find the recipe on that page. Open the page, copy the recipe and use Paste Text instead.'; if (!sample || !webOK) throw Error('I can’t read links here, hon. Copy the recipe from the page and use Paste Text instead.');
   j.prog = 'Looking it up…'; drawJobs();
   const v = await sample.json(`Find the recipe on this web page using web search: ${j.link}
 Search for the site’s name together with the recipe words in the address. Use only that page, or the same recipe on the same site. Never fill anything in from memory or from another site.
@@ -735,17 +735,17 @@ async function prepare(j) { // fills j.text / j.imgs / j.done(recipes)
   if (n.endsWith('.zip')) {
     await lib(CDN + 'jszip/3.10.1/jszip.min.js'); const z = await JSZip.loadAsync(f), got = [];
     for (const e of Object.values(z.files)) if (!e.dir && /\.(pdf|txt|md|markdown|html?|json|csv|enex|docx|jpe?g|png|webp|gif)$/i.test(e.name)) got.push(new File([await e.async('blob')], e.name, {type: /\.jpe?g$/i.test(e.name) ? 'image/jpeg' : /\.(png|webp|gif)$/i.test(e.name) ? 'image/' + e.name.split('.').pop().toLowerCase() : ''}));
-    if (!got.length) throw Error('Nothing in this ZIP could be read.'); j.hide = true; addFiles(got); j.recipes = []; return;
+    if (!got.length) throw Error('I dug through this whole ZIP, hon, and couldn’t read a thing in it.'); j.hide = true; addFiles(got); j.recipes = []; return;
   }
-  if (n.endsWith('.pdf') || f.type === 'application/pdf') { const p = await readPdf(f); j.text = p.pages.join('\n\f\n').trim(); j.pdf = p.pages; j.pics = p.pics; if (p.scans.length && j.text.length < 120) { j.imgs = p.scans; j.text = ''; } else if (!j.text) throw Error('This PDF has no readable text. Try it in smaller pieces, up to 8 pages each.'); return; }
-  if (n.endsWith('.docx')) { await lib(CDN + 'jszip/3.10.1/jszip.min.js'); const x = await (await JSZip.loadAsync(f)).file('word/document.xml')?.async('string'); if (!x) throw Error('This Word file couldn’t be opened.'); const d = new DOMParser().parseFromString(x, 'text/xml'); j.text = [...d.getElementsByTagName('w:p')].map(p => [...p.getElementsByTagName('w:t')].map(t => t.textContent).join('')).join('\n'); return; }
+  if (n.endsWith('.pdf') || f.type === 'application/pdf') { const p = await readPdf(f); j.text = p.pages.join('\n\f\n').trim(); j.pdf = p.pages; j.pics = p.pics; if (p.scans.length && j.text.length < 120) { j.imgs = p.scans; j.text = ''; } else if (!j.text) throw Error('I can’t find any readable text in this PDF, hon. Try it in smaller pieces, up to 8 pages each.'); return; }
+  if (n.endsWith('.docx')) { await lib(CDN + 'jszip/3.10.1/jszip.min.js'); const x = await (await JSZip.loadAsync(f)).file('word/document.xml')?.async('string'); if (!x) throw Error('This Word file won’t open for me, hon.'); const d = new DOMParser().parseFromString(x, 'text/xml'); j.text = [...d.getElementsByTagName('w:p')].map(p => [...p.getElementsByTagName('w:t')].map(t => t.textContent).join('')).join('\n'); return; }
   const t = await f.text();
-  if (n.endsWith('.json')) { let v; try { v = JSON.parse(t); } catch { throw Error('This JSON file is damaged.'); } j.recipes = v.app === 'recipe-box' && Array.isArray(v.recipes) ? v.recipes.map(r => ({...C.norm(r), oid: r.id || '', keep: Array.isArray(r.photos) ? r.photos.map(String) : [], fav: !!r.fav, by: C.who(r.by)})) : C.jsonld(v); if (!j.recipes.length) { const a = Array.isArray(v) ? v : v.recipes; j.recipes = Array.isArray(a) ? a.filter(x => x && (x.title || x.name)).map(x => C.norm({...x, steps: x.steps || x.directions || x.instructions})) : []; } if (!j.recipes.length) throw Error('No recipes found in this file.'); return; }
-  if (n.endsWith('.csv')) { j.recipes = C.csv(t); if (!j.recipes) throw Error('This CSV needs a column called Title or Name.'); return; }
+  if (n.endsWith('.json')) { let v; try { v = JSON.parse(t); } catch { throw Error('This JSON file showed up damaged, hon.'); } j.recipes = v.app === 'recipe-box' && Array.isArray(v.recipes) ? v.recipes.map(r => ({...C.norm(r), oid: r.id || '', keep: Array.isArray(r.photos) ? r.photos.map(String) : [], fav: !!r.fav, by: C.who(r.by)})) : C.jsonld(v); if (!j.recipes.length) { const a = Array.isArray(v) ? v : v.recipes; j.recipes = Array.isArray(a) ? a.filter(x => x && (x.title || x.name)).map(x => C.norm({...x, steps: x.steps || x.directions || x.instructions})) : []; } if (!j.recipes.length) throw Error('I found no recipes in this file, hon. Not even toast.'); return; }
+  if (n.endsWith('.csv')) { j.recipes = C.csv(t); if (!j.recipes) throw Error('I can’t tell what’s what, hon. This CSV needs a column called Title or Name.'); return; }
   if (n.endsWith('.enex')) { const d = new DOMParser().parseFromString(t, 'text/xml'); j.text = [...d.querySelectorAll('note')].map(x => x.querySelector('title')?.textContent + '\n' + C.htmlText(x.querySelector('content')?.textContent || '')).join('\n---\n'); return; }
   if (/\.html?$/.test(n)) { const r = C.html(t); r.recipes ? j.recipes = r.recipes : j.text = r.text; return; }
   if (/\.(txt|md|markdown)$/.test(n) || /^text\//.test(f.type)) { j.text = t; return; }
-  throw Error('This kind of file can’t be read. Save it as a PDF or text and try again.');
+  throw Error('I can’t read this kind of file, hon. Save it as a PDF or text and try again.');
 }
 const ASK = () => `You are filing recipes into a recipe app. Below (or in the attached images) is material exported from another recipe app, a notes app, or a photographed page. It may hold one recipe, several, or none. Images in one request are pages of the same recipe unless they clearly are not.
 Copy each recipe faithfully: keep the author's wording, quantities and order. Never invent or complete anything that is missing. Fix only broken line wraps. Drop app buttons, page numbers, adverts and headers. If handwriting is unreadable, write [unclear].
@@ -756,12 +756,12 @@ function chunks(j) {
   const parts = j.pdf ? j.pdf : C.split(j.text), out = []; let cur = '';
   for (const p of parts) { if (cur && cur.length + p.length > 14000) { out.push(cur); cur = ''; } cur += (cur ? '\n\n---\n\n' : '') + p; } if (cur) out.push(cur); return out;
 }
-const MSG = {rate_limited: 'Claude is at its limit for now. Try again later, or untick Let Claude read.', session_expired: 'Sign in to Claude again, then retry.', image_rejected: 'This photo couldn’t be read. Try a JPEG or PNG.', refused: 'Claude couldn’t read this one.', invalid_json: 'The answer came back incomplete. Try again, or split it up.', upstream_error: 'The connection dropped. Try again.'};
+const MSG = {rate_limited: 'Claude’s on a break, hon, at its limit for now. Try again later, or untick Let Claude read.', session_expired: 'I need to see some ID, hon. Sign in to Claude again, then retry.', image_rejected: 'I can’t read this photo, hon. Try a JPEG or PNG.', refused: 'Claude couldn’t read this one, hon.', invalid_json: 'Half the order’s missing. Try again, or split it up.', upstream_error: 'The line went dead, hon. The connection dropped, so try again.'};
 const OFF = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'];
 async function read(j) {
   j.state = 'read'; drawJobs();
   try {
-    if (!j.ready) { await prepare(j); if (j.imgs) j.imgs = await Promise.all(j.imgs.map(b => shrink(b).catch(() => { throw Error('This photo couldn’t be opened. Save it as a JPEG and try again.'); }))); j.ready = true; }
+    if (!j.ready) { await prepare(j); if (j.imgs) j.imgs = await Promise.all(j.imgs.map(b => shrink(b).catch(() => { throw Error('This photo won’t open for me, hon. Save it as a JPEG and try again.'); }))); j.ready = true; }
     let got = j.recipes; const ai = $('ai').checked && sample;
     if (!got && j.imgs) {
       const plain = [{...C.norm({title: nice(j.name)}), photoOnly: true}];
@@ -776,9 +776,9 @@ async function read(j) {
     S.drafts.forEach(d => { if (d.dup && d.off === undefined) { d.on = false; d.off = 1; } });
     j.state = 'done'; j.n = got.length; j.file = j.text = j.pdf = null;
   } catch (e) {
-    if (OFF.includes(e?.code)) { sample = null; $('ai').checked = false; aiParts(); toast('Reading without Claude. Check each recipe before saving.'); return read(j); }
+    if (OFF.includes(e?.code)) { sample = null; $('ai').checked = false; aiParts(); toast('I’m reading these without Claude, hon. Check each recipe before saving.'); return read(j); }
     if (e?.code === 'images_unavailable') { imgMax = 0; return read(j); }
-    j.state = 'fail'; j.err = e?.code ? MSG[e.code] || MSG.upstream_error : e?.message === 'reader' ? 'The file reader didn’t load. Check your connection and try again.' : /password/i.test(e?.message) ? 'This PDF is locked with a password.' : e instanceof Error && e.constructor === Error && e.message || 'This file couldn’t be read.';
+    j.state = 'fail'; j.err = e?.code ? MSG[e.code] || MSG.upstream_error : e?.message === 'reader' ? 'My reading glasses didn’t show up, hon. The file reader didn’t load, so check your connection and try again.' : /password/i.test(e?.message) ? 'This PDF is locked with a password, hon, and I’m no safecracker.' : e instanceof Error && e.constructor === Error && e.message || 'I couldn’t read this file, hon.';
     if (e?.code === 'rate_limited') S.jobs.forEach(x => { if (x.state === 'wait') { x.state = 'fail'; x.err = MSG.rate_limited; } });
   }
   drawJobs(); drawDrafts();
@@ -795,7 +795,7 @@ function drawDrafts() {
   if (act && el.contains(document.activeElement) && /TEXTAREA|INPUT/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox') { S.redraw = true; return; } S.redraw = false;
   const ask = D.some(d => d.on && !d.by), name = $('w-first') ? [$('w-first').value, $('w-last').value] : null; // what's typed there survives a redraw
   el.innerHTML = D.length ? `<h2 style="margin-top:34px;font-size:30px">Check before saving</h2><div class="who" id="w-who" ${ask ? '' : 'hidden'}>${whoHtml('w', 'Added by (first name)')}</div>` + D.map(d => { const f = (k, l, r) => `<label class="f">${l}${r ? `<textarea id="d-${k}-${d.id}" rows="${r}" data-d="${d.id}" data-k="${k}">${esc(Array.isArray(d[k]) ? d[k].join('\n') : d[k])}</textarea>` : `<input id="d-${k}-${d.id}" data-d="${d.id}" data-k="${k}" ${k === 'folder' ? 'list="folderlist"' : ''} autocomplete="off" value="${esc(Array.isArray(d[k]) ? d[k].join(', ') : d[k])}">`}</label>`; d.url ||= d.blobs?.[0] ? URL.createObjectURL(d.blobs[0]) : '';
-    return `<div class="dr"><div class="hd"><input type="checkbox" id="on-${d.id}" data-on="${d.id}" ${d.on ? 'checked' : ''} aria-label="Save ${esc(d.title)}">${d.url ? `<img alt="" src="${d.url}">` : ''}<div class="grow"><div class="name" style="font-size:19px;overflow-wrap:anywhere">${esc(d.title)}</div><small class="soft" style="font-size:14px">${d.dup ? 'You already have one with this name. ' : ''}${d.photoOnly ? 'Saved as a photo' : `${d.ingredients.length} ingredient${d.ingredients.length === 1 ? '' : 's'}, ${d.steps.length} step${d.steps.length === 1 ? '' : 's'}`}${!d.photoOnly && (!d.ingredients.length || !d.steps.length) ? '. Worth a look' : ''}</small></div></div>
+    return `<div class="dr"><div class="hd"><input type="checkbox" id="on-${d.id}" data-on="${d.id}" ${d.on ? 'checked' : ''} aria-label="Save ${esc(d.title)}">${d.url ? `<img alt="" src="${d.url}">` : ''}<div class="grow"><div class="name" style="font-size:19px;overflow-wrap:anywhere">${esc(d.title)}</div><small class="soft" style="font-size:14px">${d.dup ? 'You already have one with this name, hon. ' : ''}${d.photoOnly ? 'Saved as a photo' : `${d.ingredients.length} ingredient${d.ingredients.length === 1 ? '' : 's'}, ${d.steps.length} step${d.steps.length === 1 ? '' : 's'}`}${!d.photoOnly && (!d.ingredients.length || !d.steps.length) ? '. Worth a look' : ''}</small></div></div>
     <details data-det="${d.id}" ${openD.has(d.id) ? 'open' : ''}><summary>Look over and edit</summary><div class="two">${f('title', 'Name')}${f('folder', 'Folder')}${f('ingredients', 'Ingredients', 9)}${f('steps', 'Steps', 9)}${f('servings', 'Servings')}${f('time', 'Time')}${f('tags', 'Tags')}${f('source', 'Source')}${f('notes', 'Notes', 3)}</div>${d.blobs?.length ? `<label class="row" style="margin-top:12px"><input type="checkbox" id="kp-${d.id}" data-kp="${d.id}" ${d.nophoto ? '' : 'checked'}>Keep the picture${d.blobs.length > 1 ? 's' : ''} with it</label>` : ''}</details></div>`; }).join('') + `<div class="savebar row"><span class="grow" id="svmsg">${on} of ${D.length} selected</span><button data-act="tossdrafts" style="border-color:currentColor">Discard all</button><button class="go" data-act="savedrafts" ${on ? '' : 'disabled'}>Save ${on === 1 ? '1 recipe' : on + ' recipes'}</button></div>` : '';
   if (D.length) name ? [$('w-first').value, $('w-last').value] = name : whoFill('w', myName());
 }
@@ -805,11 +805,11 @@ async function saveDrafts(b) {
   for (const d of L) {
     $('svmsg').textContent = `Saving ${n + 1} of ${L.length}`; const photos = [...(d.keep || [])];
     if (!d.nophoto) for (const p of d.blobs || []) try { photos.push(await upload(p)); } catch { lost++; }
-    if (d.photoOnly && !photos.length) { b.disabled = false; drawDrafts(); return toast('The photo couldn’t be saved, so this recipe was left here.'); }
+    if (d.photoOnly && !photos.length) { b.disabled = false; drawDrafts(); return toast('That photo didn’t save, hon, so I left the recipe here for you.'); }
     if (!await put('recipes', {...C.norm(d), photos, fav: !!d.fav, by: d.by || by, created: Date.now() + n, variantOf: ids[d.variantOf] || (byId(d.variantOf) ? d.variantOf : ''), id: ids[d.oid] || uid()})) { drawDrafts(); return; }
     n++; S.drafts.splice(S.drafts.indexOf(d), 1);
   }
-  drawDrafts(); toast(`Saved ${n === 1 ? '1 recipe' : n + ' recipes'}${lost ? `, but ${lost} photo${lost > 1 ? 's' : ''} didn’t save` : ''}.`);
+  drawDrafts(); toast(`${n === 1 ? '1 recipe' : n + ' recipes'} saved and in the box, hon${lost ? `, but ${lost} photo${lost > 1 ? 's' : ''} didn’t save` : ''}.`);
   if (!S.drafts.length && !S.jobs.some(j => j.state !== 'done')) { S.jobs = []; drawJobs(); S.quick = []; S.folder = S.tag = S.q = $('q').value = ''; location.hash = 'recipes'; }
 }
 const SRC = {web: ['Import from a Website', 'webbox'], file: ['Import a PDF or File', 'filebox aibox'], photo: ['Import from a Photo', 'filebox onebox aibox'], text: ['Paste Text', 'textbox aibox'], app: ['Move from Another App', 'appbox filebox textbox aibox']};
@@ -822,60 +822,60 @@ function setSrc(v) { // '' is the "where is it coming from?" screen
 }
 const setApp = v => { S.app = v; for (const k of ['oe', 'notes', 'other']) $('how-' + k).hidden = k !== v; $('srcseg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === v)); };
 const addLink = t => { const m = t.trim().match(/^(?:https?:\/\/)?((?:[\w-]+\.)+[a-z]{2,}(?:[\/?#]\S*)?)$/i); if (!m) return false; job(m[1].replace(/^www\./, ''), {link: 'https://' + m[1]}); drawJobs(); pump(); return true; };
-const copy = (t, m) => navigator.clipboard.writeText(t).then(() => toast(m), () => toast('Copying was blocked by the browser.'));
+const copy = (t, m) => navigator.clipboard.writeText(t).then(() => toast(m), () => toast('Your browser won’t let me copy that, hon.'));
 
 // ---------- actions ----------
 const A = {
   new: () => openEdit(null), totips: () => { location.hash = 'tips'; }, newtip: () => { openEdit(null); $('eh').textContent = 'Send a Tip'; $('e-folder').value = TIP; $('e-notes').focus(); $('e-title').focus(); }, add: () => { location.hash = 'add'; if (S.view === 'import') setSrc(''); }, from: b => { location.hash = 'add-' + b.dataset.s; }, 'import-oe': () => { setApp('oe'); location.hash = 'add-app'; }, 'import-notes': () => { setApp('notes'); location.hash = 'add-app'; },
   cat: b => { S.quick = []; S.folder = b.dataset.f; S.tag = S.q = $('q').value = ''; location.hash = 'recipes'; },
   surprise: () => dotStart(), dotgo: dotAsk, dotnew: () => dotStart(true), dotpick: b => dotPick(+b.dataset.i), dotserve: dotServe, dotback: dotBack, dotopen: () => { const {r} = dot; $('box').close(); location.hash = 'recipe-' + r.id; },
-  snap: () => $('fridge').click(), unhave: b => setHave(S.have.filter((_, i) => i !== +b.dataset.i)), nohave: () => { const o = S.have; setHave([]); toast('Cleared', 'Undo', () => setHave(o)); }, kinds: b => { S.allKinds = b.dataset.s === 'all'; S.more = 0; render(); }, morem: () => { S.more = (S.more || 0) + 12; render(); }, think,
+  snap: () => $('fridge').click(), unhave: b => setHave(S.have.filter((_, i) => i !== +b.dataset.i)), nohave: () => { const o = S.have; setHave([]); toast('Counter’s clear. Still need that? Hit Undo.', 'Undo', () => setHave(o)); }, kinds: b => { S.allKinds = b.dataset.s === 'all'; S.more = 0; render(); }, morem: () => { S.more = (S.more || 0) + 12; render(); }, think,
   keep: async b => {
     const r = S.ideas[+b.dataset.i], id = uid(), by = myName();
     if (!by) { // asked once, then remembered
       box(`<h2>Who’s Adding This?</h2><form class="form" id="whoform"><div class="who">${whoHtml('k', 'First name')}</div><div class="foot"><button class="go">Save to RecipeBox</button><button type="button" data-act="close">Cancel</button></div></form>`);
       $('whoform').onsubmit = e => { e.preventDefault(); const n = whoRead('k'); if (!n) return whoMiss('k'); keepName(n); $('box').close(); A.keep(b); }; return;
     }
-    b.disabled = true; if (await put('recipes', {...r, photos: [], fav: false, created: Date.now(), by, id, source: 'Idea from Claude'})) { r.saved = id; render(); toast(`Saved ${r.title}`); }
+    b.disabled = true; if (await put('recipes', {...r, photos: [], fav: false, created: Date.now(), by, id, source: 'Idea from Claude'})) { r.saved = id; render(); toast(`${r.title} is saved. Good eye, hon.`); }
   },
   folder: b => { S.folder = b.dataset.f; S.tag = ''; render(); }, tag: b => { S.tag = S.tag === b.dataset.t ? '' : b.dataset.t; openTags(false); render(); $('tagb').focus(); }, tags: () => openTags($('tagbar').hidden), notag: () => { S.tag = ''; render(); $('tagb').focus(); }, quick: b => { const k = b.dataset.k; S.quick = S.quick.includes(k) ? S.quick.filter(x => x !== k) : [...S.quick, k]; render(); }, nofilt: () => { S.quick = []; S.tag = S.q = $('q').value = ''; render(); $('tagb').focus(); }, gotag: b => { S.quick = []; S.folder = ''; S.tag = b.dataset.t; location.hash = 'recipes'; },
   more: moreBox, back: () => { location.hash = isTip(byId(S.rid) || {}) && S.from === 'recipes' ? 'tips' : S.from || 'recipes'; }, close: b => (b.closest('dialog')).close(),
   fav: () => { const r = byId(S.rid); put('recipes', {...r, fav: !r.fav}); }, editr: () => openEdit(byId(S.rid)),
-  copyr: () => { const r = byId(S.rid); copy([r.title, [r.servings && 'Servings: ' + (S.k === 1 ? r.servings : C.fmt(baseN(r) * S.k)), r.time && 'Time: ' + r.time].filter(Boolean).join('\n'), 'Ingredients\n' + r.ingredients.map(l => C.scale(l, S.k)).join('\n'), 'Steps\n' + r.steps.map((s, i) => `${i + 1}. ${s}`).join('\n'), r.notes && 'Notes\n' + r.notes, r.source].filter(Boolean).join('\n\n'), 'Recipe copied, ready to paste into a message.'); },
+  copyr: () => { const r = byId(S.rid); copy([r.title, [r.servings && 'Servings: ' + (S.k === 1 ? r.servings : C.fmt(baseN(r) * S.k)), r.time && 'Time: ' + r.time].filter(Boolean).join('\n'), 'Ingredients\n' + r.ingredients.map(l => C.scale(l, S.k)).join('\n'), 'Steps\n' + r.steps.map((s, i) => `${i + 1}. ${s}`).join('\n'), r.notes && 'Notes\n' + r.notes, r.source].filter(Boolean).join('\n\n'), 'Recipe copied, hon. Ready to paste into a message.'); },
   sharer: () => { const r = byId(S.rid); openShare(r, S.k || 1); }, sendit: b => sendIt(b.dataset.f),
-  delr: async () => { const r = byId(S.rid); location.hash = isTip(r) ? 'tips' : 'recipes'; await del('recipes', r.id); toast(`Deleted ${r.title}`, 'Undo', () => put('recipes', r)); },
+  delr: async () => { const r = byId(S.rid); location.hash = isTip(r) ? 'tips' : 'recipes'; await del('recipes', r.id); toast(`Deleted ${r.title}. Didn’t mean it? Hit Undo, hon.`, 'Undo', () => put('recipes', r)); },
   scale: b => { setSize(byId(S.rid), +b.dataset.k); render(); }, csize: b => { const {id, n} = b.dataset; bump(byId(id), +n); render(); const q = [...document.querySelectorAll('[data-act=csize]')].filter(x => x.dataset.id === id); (q.find(x => x.dataset.n === n && !x.disabled) || q.find(x => !x.disabled))?.focus(); }, nocrowd: () => { S.crowd = 0; S.size = {}; keepSizes(); $('crowd').value = ''; render(); }, serve: b => { const d = +b.dataset.n, r = byId(S.rid); bump(r, d, S.k); render(); document.querySelector(`[data-act=serve][data-n="${d}"]`)?.focus(); }, zoom: b => { $('zoom').innerHTML = `<img alt="" src="${esc(b.src)}">`; $('zoom').showModal(); },
-  shopr: async b => { const r = byId(S.rid); b.disabled = true; const n = await shopAdd(r.ingredients.flatMap((l, i) => S.ticks?.[r.id + i] ? [] : [{line: C.scale(l, S.k), from: r.title}])); b.disabled = false; if (n >= 0) toast(`Added ${n} ${n === 1 ? 'item' : 'items'} to your shopping list`, 'View', () => { location.hash = 'groceries'; }); },
+  shopr: async b => { const r = byId(S.rid); b.disabled = true; const n = await shopAdd(r.ingredients.flatMap((l, i) => S.ticks?.[r.id + i] ? [] : [{line: C.scale(l, S.k), from: r.title}])); b.disabled = false; if (n >= 0) toast(`${n} ${n === 1 ? 'item' : 'items'} on your shopping list. ${any(['Don’t forget your coupons.', 'Get the good butter.', 'Never shop hungry, hon.', 'Watch the cart with the bad wheel.'])}`, 'View', () => { location.hash = 'groceries'; }); },
   planr: () => { const r = byId(S.rid), d0 = new Date(); d0.setHours(12); box(`<h2>Plan ${esc(r.title)}</h2><ul class="pickl">${Array.from({length: 14}, (_, i) => { const d = new Date(d0); d.setDate(d.getDate() + i); return `<li><button data-act="domeal" data-d="${iso(d)}" data-id="${esc(r.id)}">${i ? '' : 'Today, '}${d.toLocaleDateString('en-US', {weekday: 'long', month: 'short', day: 'numeric'})}</button></li>`; }).join('')}</ul><button data-act="close">Cancel</button>`); },
   domeal: async b => {
     const r = byId(b.dataset.id), on = S.view === 'recipe', K = ingKeys(r), m = {id: uid(), date: b.dataset.d, recipe: r.id, title: r.title, k: on ? S.k : sizeOf(r), have: on ? K.filter((_, i) => S.ticks?.[r.id + i]) : [], got: [], at: Date.now()}; $('box').close();
     if (on) { S.pid = m.id; r.ingredients.forEach((_, i) => { if (S.ticks) delete S.ticks[r.id + i]; }); }
-    if (!await put('plan', m)) return; if (!r.ingredients.length || !live(m)) return on && toast('Added to the planner');
-    on ? toast('Planned. Now check off what you have.') : toast('Added, with its shopping list items', 'Check off what I have', () => { S.rid = r.id; S.pid = m.id; S.k = m.k; location.hash = 'recipe-' + r.id; });
+    if (!await put('plan', m)) return; if (!r.ingredients.length || !live(m)) return on && toast('It’s on the planner, hon.');
+    on ? toast('It’s on the books. Now check off what you have, hon.') : toast('It’s on the books, and the groceries are on your list.', 'Check off what I have', () => { S.rid = r.id; S.pid = m.id; S.k = m.k; location.hash = 'recipe-' + r.id; });
   },
   openplan: b => { S.rid = b.dataset.id; S.k = +b.dataset.k; S.pid = b.dataset.p; }, shopby: b => { S.shopBy = b.dataset.s; try { localStorage.setItem('rb-shopby', S.shopBy); } catch {} render(); },
   look: b => { setLook(b.dataset.l); try { localStorage.setItem('rb-look', b.dataset.l); } catch {} },
-  addmeal: b => pickMeal(b.dataset.d), unplan: b => { const p = S.plan.find(x => x.id === b.dataset.id); del('plan', p.id); toast('Removed, with its shopping list items', 'Undo', () => put('plan', p)); },
+  addmeal: b => pickMeal(b.dataset.d), unplan: b => { const p = S.plan.find(x => x.id === b.dataset.id); del('plan', p.id); toast('Meal removed, and its groceries are off your list. Hit Undo to put it back.', 'Undo', () => put('plan', p)); },
   wk: b => { const n = +b.dataset.n; S.wk = n ? S.wk + n : 0; render(); },
   sendphoto: () => phOpen(S.rid), phpick: () => $('p-pick').click(), phrm: b => { PH.files.splice(+b.dataset.i, 1); phDraw(); }, phcrop: b => phCrop(+b.dataset.i), phmode: b => { PH.swap = b.dataset.p; phDraw(); },
   recphoto: () => { $('recfile').dataset.id = S.rid; $('recfile').click(); },
   editphotos: () => { S.pmsg = null; photoBox(S.rid); $('box').scrollTop = 0; }, addphotos: () => { $('recfile').dataset.id = S.pbox; $('recfile').click(); },
   swapphoto: b => { Object.assign($('swapfile').dataset, {id: S.pbox, p: b.dataset.p}); $('swapfile').click(); }, dropphoto: b => dropPhoto(S.pbox, b.dataset.p),
-  cropphoto: async b => { const id = S.pbox, p = b.dataset.p; let f; try { f = await picBlob(p); } catch { return toast('That photo couldn’t be opened. Try again.'); } const c = await cropPhoto(f); if (c && c !== f) swapPhoto(id, p, c, 'Photo cropped'); },
+  cropphoto: async b => { const id = S.pbox, p = b.dataset.p; let f; try { f = await picBlob(p); } catch { return toast('I can’t get that photo open, hon. Try again.'); } const c = await cropPhoto(f); if (c && c !== f) swapPhoto(id, p, c, 'Cropped. Just a little off the top.'); },
   undophoto: async () => { const m = S.pmsg, id = S.pbox; S.pmsg = null; await m?.undo(); if (S.pbox === id && $('box').open) photoBox(id); },
   planweek: planWeek, wpadd: wpAdd, wpall: () => { wpFill(); wpDraw(); $('box').scrollTop = 0; document.querySelector('[data-act=wpall]')?.focus(); }, wpnext: () => { S.wk = 1; render(); planWeek(); },
-  wpswap: b => { const i = +b.dataset.i; if (!wpPick(i)) toast('No other dinners to suggest.'); wpDraw(); document.querySelector(`[data-act=wpswap][data-i="${i}"]`)?.focus(); },
+  wpswap: b => { const i = +b.dataset.i; if (!wpPick(i)) toast('That’s all I’ve got, hon. No other dinners to suggest.'); wpDraw(); document.querySelector(`[data-act=wpswap][data-i="${i}"]`)?.focus(); },
   wpoff: b => { const i = +b.dataset.i, x = S.wp.rows[i]; x.off = !x.off; if (!x.off && (!x.r || wpOther(i).some(o => o.id === x.r.id))) wpPick(i); wpDraw(); document.querySelector(`[data-act=wpoff][data-i="${i}"]`)?.focus(); },
-  copylist: () => { const G = shopGroups().map(g => [g.title, g.items.filter(x => !x.done)]).filter(g => g[1].length); if (!G.length) return toast('Nothing left to buy.'); copy(G.map(([t, L]) => t + '\n' + L.map(g => '- ' + C.show(g)).join('\n')).join('\n\n'), 'List copied, ready to paste.'); },
+  copylist: () => { const G = shopGroups().map(g => [g.title, g.items.filter(x => !x.done)]).filter(g => g[1].length); if (!G.length) return toast('Nothing left to buy, hon. Put your feet up.'); copy(G.map(([t, L]) => t + '\n' + L.map(g => '- ' + C.show(g)).join('\n')).join('\n\n'), 'List copied and ready to paste, hon.'); },
   aisles: aisleBox, mvaisle: b => { const a = [...S.meta.aisles], i = +b.dataset.i, j = i + +b.dataset.n; [a[i], a[j]] = [a[j], a[i]]; putMeta({aisles: a}); aisleBox(); },
   cleardone: async () => {
-    const M = S.plan.filter(p => needs(p).some(g => g.done)), L = S.groc.filter(g => g.done), n = M.flatMap(needs).filter(g => g.done).length + L.length; if (!n) return toast('Nothing is checked off yet.');
+    const M = S.plan.filter(p => needs(p).some(g => g.done)), L = S.groc.filter(g => g.done), n = M.flatMap(needs).filter(g => g.done).length + L.length; if (!n) return toast('Nothing’s checked off yet, hon.');
     for (const p of M) if (!await put('plan', {...p, have: [...new Set([...(p.have || []), ...p.got])], got: []})) return; for (const g of L) await del('groc', g.id);
-    toast(`Cleared ${n}`, 'Undo', async () => { for (const p of M) { const c = S.plan.find(x => x.id === p.id); if (c) await put('plan', {...c, have: p.have || [], got: p.got}); } for (const g of L) await put('groc', g); });
+    toast(`Cleared ${n} checked ${n === 1 ? 'item' : 'items'}. Hit Undo to put ${n === 1 ? 'it' : 'them'} back.`, 'Undo', async () => { for (const p of M) { const c = S.plan.find(x => x.id === p.id); if (c) await put('plan', {...c, have: p.have || [], got: p.got}); } for (const g of L) await put('groc', g); });
   },
   refold: async b => { const o = b.dataset.f, v = $('fn' + b.dataset.i).value.trim(); if (!v || v === o) return; b.disabled = true; for (const r of S.recipes.filter(r => r.folder === o)) if (!await put('recipes', {...r, folder: v})) return; await putMeta({folders: [...new Set(S.meta.folders.map(f => f === o ? v : f))]}); moreBox(); },
   unfold: async b => { const o = b.dataset.f; b.disabled = true; for (const r of S.recipes.filter(r => r.folder === o)) if (!await put('recipes', {...r, folder: ''})) return; await putMeta({folders: S.meta.folders.filter(f => f !== o)}); moreBox(); },
-  backup: async () => { try { await dl.save({filename: `recipe-box-${iso(new Date())}.json`, data: new Blob([JSON.stringify({app: 'recipe-box', saved: new Date().toISOString(), recipes: S.recipes}, null, 1)], {type: 'application/json'})}); } catch (e) { toast('The backup wasn’t saved.'); } },
+  backup: async () => { try { await dl.save({filename: `recipe-box-${iso(new Date())}.json`, data: new Blob([JSON.stringify({app: 'recipe-box', saved: new Date().toISOString(), recipes: S.recipes}, null, 1)], {type: 'application/json'})}); } catch (e) { toast('The backup wasn’t saved, hon. Try it again.'); } },
   fullcopy: async b => { // a ZIP with the recipes and every photo, named by its id
     const said = b.textContent, ids = [...new Set(S.recipes.flatMap(r => r.photos))]; let n = 0, lost = 0; b.disabled = true;
     try {
@@ -884,8 +884,8 @@ const A = {
       const next = [...ids], work = async () => { for (let p; p = next.pop();) { try { z.file(`photos/${p}.jpg`, await picBlob(p)); } catch { lost++; } b.textContent = `Gathering photos, ${++n} of ${ids.length}`; } };
       await Promise.all([work(), work(), work(), work()]);
       await dl.save({filename: `recipe-box-full-${iso(new Date())}.zip`, data: await z.generateAsync({type: 'blob', compression: 'STORE'})});
-      toast(lost ? `Saved, but ${lost} photo${lost > 1 ? 's' : ''} couldn’t be included.` : 'Full copy saved.');
-    } catch { toast('The full copy wasn’t saved.'); }
+      toast(lost ? `Your copy’s saved, hon, but ${lost} photo${lost > 1 ? 's' : ''} couldn’t be included.` : 'Full copy saved, photos and all. Smart cookie.');
+    } catch { toast('The full copy wasn’t saved, hon. Try it again.'); }
     b.disabled = false; b.textContent = said;
   },
   ephoto: () => $('e-file').click(), rmphoto: b => { S.edit.photos.splice(+b.dataset.i, 1); drawPhotos(); },
@@ -893,9 +893,9 @@ const A = {
   ckgo: b => { const i = ck.i + +b.dataset.n; if (i >= ck.st.length) return endCook(); ck.i = i; drawCook(); }, endcook: endCook,
   timer: b => b.dataset.lo ? askTime(+b.dataset.lo, +b.dataset.s, b.textContent) : timer(+b.dataset.s), stoptimer: b => { T.splice(T.findIndex(t => t.id === b.dataset.id), 1); drawTimers(); },
   app: b => setApp(b.dataset.s), pick: () => $('m-pick').click(), rmmat: b => { OUT.files.splice(+b.dataset.i, 1); drawMat(); },
-  readpaste: () => { const t = $('paste').value.trim(); if (!t) return toast('Paste a recipe first.'); if (addLink(t)) { $('paste').value = ''; return; } job('Pasted text', {text: t, pasted: true}); $('paste').value = ''; drawJobs(); pump(); },
+  readpaste: () => { const t = $('paste').value.trim(); if (!t) return toast('I need something to read, hon. Paste a recipe first.'); if (addLink(t)) { $('paste').value = ''; return; } job('Pasted text', {text: t, pasted: true}); $('paste').value = ''; drawJobs(); pump(); },
   retry: b => { const j = S.jobs.find(x => x.id === b.dataset.id); j.state = 'wait'; j.err = ''; drawJobs(); pump(); }, clearjobs: () => { S.jobs = []; drawJobs(); },
-  savedrafts: saveDrafts, tossdrafts: () => { const D = S.drafts; S.drafts = []; drawDrafts(); toast('Discarded', 'Undo', () => { S.drafts = D; drawDrafts(); }); }
+  savedrafts: saveDrafts, tossdrafts: () => { const D = S.drafts; S.drafts = []; drawDrafts(); toast('Discarded the whole batch. Hit Undo to get it back.', 'Undo', () => { S.drafts = D; drawDrafts(); }); }
 };
 const openTags = on => { $('tagbar').hidden = !on; $('tagb').setAttribute('aria-expanded', on); };
 document.addEventListener('click', e => { if (!$('tagbar').hidden && !e.target.closest('#tagw')) openTags(false); const b = e.target.closest('[data-act]'); if (b && !b.disabled) A[b.dataset.act]?.(b); });
@@ -917,7 +917,7 @@ $('drafts').addEventListener('toggle', e => { const i = e.target.dataset?.det; i
 $('q').oninput = e => { S.q = e.target.value; if (S.view === 'home') { S.quick = []; S.folder = S.tag = ''; location.hash = 'recipes'; } else drawList(); }; $('sort').onchange = e => { S.sort = e.target.value; drawList(); };
 document.addEventListener('submit', e => { if (e.target.id !== 'servask') return; e.preventDefault(); const v = parseInt($('servset').value); if (v > 0) put('recipes', {...byId(S.rid), servings: String(v), est: false}); });
 $('gform').onsubmit = e => { e.preventDefault(); const t = $('gadd').value.trim(); if (!t) return; $('gadd').value = ''; shopAdd([{line: t.slice(0, 200)}]); };
-$('webform').onsubmit = e => { e.preventDefault(); if (addLink($('link').value)) $('link').value = ''; else toast('Paste the full link to the recipe’s page.'); };
+$('webform').onsubmit = e => { e.preventDefault(); if (addLink($('link').value)) $('link').value = ''; else toast('I need the whole link, hon. Paste the full address of the recipe’s page.'); };
 $('tq').oninput = drawTips;
 $('homehave').onsubmit = e => { e.preventDefault(); const L = splitHave($('h-in').value); if (!L.length) return; $('h-in').value = ''; setHave(L); location.hash = 'ideas'; };
 $('ideaform').onsubmit = e => { e.preventDefault(); const L = splitHave($('i-in').value); $('i-in').value = ''; if (L.length) setHave([...S.have, ...L]); };
@@ -926,7 +926,7 @@ $('recfile').onchange = async e => { const {id} = e.target.dataset; addPhotos(id
 $('swapfile').onchange = async e => { const {id, p} = e.target.dataset; swapPhoto(id, p, (await picked(e))[0]); };
 for (const ev of ['dragover', 'drop', 'dragleave']) document.addEventListener(ev, e => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); $('m-drop').classList.toggle('over', ev === 'dragover'); if (ev === 'drop') { const f = [...e.dataTransfer.files]; if ($('edit').open) return; if (S.view === 'ideas') return snap(f); if (S.view !== 'import' || !['photo', 'file'].includes(S.src)) { location.hash = 'add-file'; setTimeout(() => addFiles(f), 50); } else addFiles(f); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('tagbar').hidden) { openTags(false); $('tagb').focus(); } if (ck && !$('box').open && e.key === 'ArrowRight') A.ckgo({dataset: {n: 1}}); if (ck && !$('box').open && e.key === 'ArrowLeft' && ck.i) A.ckgo({dataset: {n: -1}}); });
-$('edit').addEventListener('cancel', e => { const b = S.edit?.base, v = formVals(); if (b ? v.title !== b.title || v.ingredients !== b.ingredients.join('\n') || v.steps !== b.steps.join('\n') || v.notes !== b.notes : v.title || v.ingredients || v.steps) { e.preventDefault(); toast('Press Send to #TheBox or Cancel to close this.'); } });
+$('edit').addEventListener('cancel', e => { const b = S.edit?.base, v = formVals(); if (b ? v.title !== b.title || v.ingredients !== b.ingredients.join('\n') || v.steps !== b.steps.join('\n') || v.notes !== b.notes : v.title || v.ingredients || v.steps) { e.preventDefault(); toast('Not so fast, hon. Press Send to #TheBox or Cancel to close this.'); } });
 
 // ---------- sending to Ryan (family copy only) ----------
 // A link, photo, file or pasted text is sent as it is, and gets turned into a recipe on Ryan's side.
@@ -935,31 +935,33 @@ const FILES = {pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-off
 const drawMat = () => { $('m-list').innerHTML = OUT.files.map((x, i) => `<figure>${x.url ? `<img alt="Photo ${i + 1}" src="${esc(x.url)}">` : `<div class="mfile">${esc(x.name)}</div>`}<button type="button" data-act="rmmat" data-i="${i}" aria-label="Remove ${esc(x.name)}">Remove</button></figure>`).join(''); };
 async function addFiles(files) {
   for (const f of [...files]) {
-    if (OUT.files.length >= 12) { toast('You can send up to 12 at a time.'); break; }
+    if (OUT.files.length >= 12) { toast('I’ve only got two hands, hon. You can send up to 12 at a time.'); break; }
     const type = FILES[f.name.split('.').pop().toLowerCase()];
-    if (isImg(f)) try { const b = await shrink(f, 2000); OUT.files.push({file: b, name: f.name, url: URL.createObjectURL(b)}); } catch { toast(`Couldn’t open ${f.name}. Try a JPEG or PNG.`); }
-    else if (type) OUT.files.push({file: new Blob([f], {type}), name: f.name}); else toast(`${f.name} can’t be sent. Photos, PDFs, Word and text files work.`);
+    if (isImg(f)) try { const b = await shrink(f, 2000); OUT.files.push({file: b, name: f.name, url: URL.createObjectURL(b)}); } catch { toast(`I can’t get ${f.name} open, hon. Try a JPEG or PNG.`); }
+    else if (type) OUT.files.push({file: new Blob([f], {type}), name: f.name}); else toast(`I can’t take ${f.name}, hon. Photos, PDFs, Word and text files work.`);
   }
   drawMat();
 }
 // The note after sending, and a short list on the Add page, so nobody has to wonder if it arrived.
 const oops = m => { toast(m); clearTimeout(toastT); toastT = setTimeout(() => { try { $('toast').hidePopover(); } catch {} }, 9000); }; // a failed send stays up longer
 const sentAt = t => new Date(t).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
-const sentBox = (h, p) => { try { $('toast').hidePopover(); } catch {} box(`<h2>${h}</h2><p style="margin:12px 0 20px">${p}</p><div class="row"><button class="go" data-act="close">Done</button></div>`); };
-const thanks = (from, what) => { drawSent(); sentBox('#TheBox Got It!', `Thanks, ${esc(from.replace(/ \S+$/, ''))}! ${esc(what)} arrived, so there’s no need to send it again. It will show up in the cookbook after #TheBox looks it over.`); };
+const sentBox = (h, p) => { try { $('toast').hidePopover(); } catch {} box(`<h2>${h}</h2><div class="dotrow"><div class="dotpic star8">${DOTPIC()}</div><div class="dotsay">${p}</div></div><div class="row" style="margin-top:18px"><button class="go" data-act="close">Done</button></div>`); }; // Dot says it, from the kitchen
+const KITCHEN = ['I put it up on the counter, away from Frank.', 'Frank already got sauce on the corner. Adds character.', 'I read it out loud and the whole kitchen went quiet.', 'It’s clipped to my order wheel, front and center.', 'I tucked it in my apron, next to the good pen.', 'Frank wants to know if there’s a sample.', 'I rang the bell and everything.', 'Smells good already, and it’s only paper.'];
+const BOSS = ['Nobody’s ever seen #TheBox, but the lights flicker.', 'I just work here. #TheBox runs the joint.', '#TheBox sees all. #TheBox hates soggy crust.', 'I slid it under the office door. Something slid back.', 'I don’t question #TheBox. The last waitress did.', '#TheBox has never said a word to me. Just the humming.']; // #TheBox is the unseen manager Dot answers to
+const thanks = (from, what) => { drawSent(); sentBox('Order In! Dot’s Got It', `<p>Thanks, ${esc(from.replace(/ \S+$/, ''))}! ${esc(what)} made it to my kitchen. ${any(KITCHEN)}</p><p class="q">No need to send it again, hon.</p><p style="margin-top:9px">It’ll show up in the cookbook once #TheBox looks it over. ${any(BOSS)}</p>`); };
 $('addhome').insertAdjacentHTML('beforeend', '<div id="m-sent" style="margin-top:28px"></div>');
-function drawSent() { const L = Family.sent(); $('m-sent').innerHTML = L.length ? `<h3>Already Sent</h3><p class="soft" style="margin-top:4px">These arrived safely. Recipes show up in the cookbook after #TheBox looks them over.</p><ul style="list-style:none;padding:0;margin:10px 0 0">${L.slice(0, 5).map(x => `<li style="border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere"><strong>${esc(x.title)}</strong><br><small class="soft">Sent ${esc(sentAt(x.at))}</small></li>`).join('')}</ul>` : ''; }
+function drawSent() { const L = Family.sent(); $('m-sent').innerHTML = L.length ? `<h3>Already Sent</h3><p class="soft" style="margin-top:4px">Dot here. These all made it to my kitchen, so no need to send them again. They’ll show up in the cookbook once the boss, #TheBox, looks them over.</p><ul style="list-style:none;padding:0;margin:10px 0 0">${L.slice(0, 5).map(x => `<li style="border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere"><strong>${esc(x.title)}</strong><br><small class="soft">Sent ${esc(sentAt(x.at))}</small></li>`).join('')}</ul>` : ''; }
 drawSent();
 $('m-who').innerHTML = whoHtml('m', 'Your first name');
 $('m-pick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f); };
 $('m-form').onsubmit = async e => {
   e.preventDefault(); const src = S.src, s = {kind: 'material', from: whoRead('m'), message: $('m-msg').value.trim(), website: $('m-site').value}; let title = '';
-  if (src === 'web') { const m = $('m-link').value.trim().match(/^(?:https?:\/\/)?((?:[\w-]+\.)+[a-z]{2,}(?:[\/?#]\S*)?)$/i); if (!m) return toast('Paste the full link to the recipe’s page.'); s.link = 'https://' + m[1]; title = m[1].replace(/^www\./, '').split('/')[0]; }
-  else if (src === 'text') { s.text = $('m-paste').value.trim(); if (!s.text) return toast('Paste a recipe first.'); title = s.text.split('\n')[0].slice(0, 60); }
-  else { if (!OUT.files.length) return toast(src === 'photo' ? 'Choose a photo first.' : 'Choose a file first.'); title = src === 'photo' ? 'Photo' : OUT.files[0].name.replace(/\.\w+$/, ''); }
+  if (src === 'web') { const m = $('m-link').value.trim().match(/^(?:https?:\/\/)?((?:[\w-]+\.)+[a-z]{2,}(?:[\/?#]\S*)?)$/i); if (!m) return toast('I need the whole link, hon. Paste the full address of the recipe’s page.'); s.link = 'https://' + m[1]; title = m[1].replace(/^www\./, '').split('/')[0]; }
+  else if (src === 'text') { s.text = $('m-paste').value.trim(); if (!s.text) return toast('I need something to read, hon. Paste a recipe first.'); title = s.text.split('\n')[0].slice(0, 60); }
+  else { if (!OUT.files.length) return toast(src === 'photo' ? 'My hands are empty, hon. Choose a photo first.' : 'My hands are empty, hon. Choose a file first.'); title = src === 'photo' ? 'Photo' : OUT.files[0].name.replace(/\.\w+$/, ''); }
   if (!s.from) return whoMiss('m');
   const dup = s.link && !s.message && Family.sent().find(x => x.link === s.link);
-  if (dup) return sentBox('#TheBox Already Has It', `You sent this link on ${esc(sentAt(dup.at))}, and it arrived. It will show up in the cookbook after #TheBox looks it over. To send it again anyway, add a note.`);
+  if (dup) return sentBox('I’ve Already Got That One, Hon', `<p>You sent me this link on ${esc(sentAt(dup.at))}, and it arrived. It’s right here under my coffee cup.</p><p class="q">You’re all set.</p><p style="margin-top:9px">It’ll show up in the cookbook once #TheBox looks it over, and nobody rushes #TheBox. To send it again anyway, add a note.</p>`);
   const b = $('m-send'); b.disabled = true; b.textContent = 'Sending…';
   try {
     await Family.send({...s, title, id: OUT.id ||= Family.newId()}, src === 'web' || src === 'text' ? [] : OUT.files.map(x => x.file));
@@ -971,8 +973,8 @@ $('eform').onsubmit = async e => { // a typed recipe, or a suggested change to o
   e.preventDefault(); const b = $('esave'), ed = S.edit, v = formVals(), from = whoRead('e'), message = $('e-msg').value.trim(), o = ed.base;
   if (!o) v.title = C.headline(v.title);
   const r = C.norm({...v, est: !!o?.est && o.servings === v.servings.trim(), variantOf: o?.variantOf || '', variant: o?.variant || '', ingredients: lines(v.ingredients), steps: lines(v.steps)}), keepPhotos = ed.photos.filter(p => p.id).map(p => p.id), add = ed.photos.filter(p => p.blob).map(p => p.blob);
-  if (add.length > 12) return toast('You can send up to 12 photos at a time.');
-  if (o && !message && !add.length && keepPhotos.length === o.photos.length && ['title', 'folder', 'servings', 'time', 'source', 'notes', 'tags', 'ingredients', 'steps'].every(k => String(r[k]).trim() === String(o[k]).trim())) return toast('Nothing has changed yet.');
+  if (add.length > 12) return toast('I’ve only got two hands, hon. You can send up to 12 photos at a time.');
+  if (o && !message && !add.length && keepPhotos.length === o.photos.length && ['title', 'folder', 'servings', 'time', 'source', 'notes', 'tags', 'ingredients', 'steps'].every(k => String(r[k]).trim() === String(o[k]).trim())) return toast('Looks the same to me, hon. Nothing has changed yet.');
   if (!from) return whoMiss('e');
   r.by = o ? o.by : from; // a change keeps the name of whoever added it first
   b.disabled = true; b.textContent = 'Sending…';
@@ -988,20 +990,20 @@ function phOpen(id) {
   <div><button type="button" class="drop" data-act="phpick"><strong>Take or choose a photo</strong><span>You can crop it before you send it</span></button><input type="file" id="p-pick" accept="image/*" multiple hidden></div><ul class="pics" id="p-list"></ul>
   ${r.photos.length ? `<div><strong>What should it do?</strong><div class="phopt" id="p-opt" role="group" aria-label="What should it do?"><button type="button" data-act="phmode" data-p="">Add it to the recipe</button>${r.photos.map((p, i) => `<button type="button" data-act="phmode" data-p="${esc(p)}"><img alt="" src="${esc(pid(p))}">Replace ${r.photos.length > 1 ? `photo ${i + 1}` : 'this photo'}</button>`).join('')}</div></div>` : ''}
   <div class="who">${whoHtml('p', 'Your first name')}</div><label class="f">Note for #TheBox (optional)<input id="p-msg" autocomplete="off" maxlength="2000"></label><input id="p-site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
-  <p class="soft">#TheBox looks it over, then adds it to the cookbook.</p><div class="foot"><button class="go" id="p-send">Send to #TheBox</button><button type="button" data-act="close">Cancel</button></div></form>`);
+  <p class="soft">I’ll run it back to the boss, hon. #TheBox looks it over, then it goes in the cookbook.</p><div class="foot"><button class="go" id="p-send">Send to #TheBox</button><button type="button" data-act="close">Cancel</button></div></form>`);
   whoFill('p', Family.name()); $('box').scrollTop = 0; phDraw();
   $('p-pick').onchange = async e => {
-    const ph = PH; for (const f of await picked(e)) { if (ph.files.length >= 12) { toast('You can send up to 12 at a time.'); break; } try { const b = await shrink(f, 2000); ph.files.push({b, url: URL.createObjectURL(b)}); } catch { toast(`Couldn’t open ${f.name}. Try a JPEG or PNG.`); } }
+    const ph = PH; for (const f of await picked(e)) { if (ph.files.length >= 12) { toast('I’ve only got two hands, hon. You can send up to 12 at a time.'); break; } try { const b = await shrink(f, 2000); ph.files.push({b, url: URL.createObjectURL(b)}); } catch { toast(`I can’t get ${f.name} open, hon. Try a JPEG or PNG.`); } }
     if (PH === ph) phDraw();
   };
   $('p-form').onsubmit = async e => {
     e.preventDefault(); const ph = PH, from = whoRead('p'), b = $('p-send');
-    if (!ph.files.length) return toast('Choose a photo first.');
+    if (!ph.files.length) return toast('My hands are empty, hon. Choose a photo first.');
     if (!from) return whoMiss('p');
     b.disabled = true; b.textContent = 'Sending…';
     try { // sent as a change that only touches photos
       await Family.send({kind: 'change', id: ph.send ||= Family.newId(), recipeId: r.id, title: 'Photo for ' + r.title, from, message: $('p-msg').value.trim(), recipe: {photosOnly: true, title: r.title, replace: ph.swap}, keepPhotos: r.photos.filter(p => p !== ph.swap), website: $('p-site').value}, ph.files.map(x => x.b));
-      if (PH === ph) thanks(from, 'Your photo for ' + r.title); else toast('Your photo was sent.'); return;
+      if (PH === ph) thanks(from, 'Your photo for ' + r.title); else toast('Your photo made it to my kitchen, hon.'); return;
     } catch (x) { oops(x.message); }
     if (PH === ph) { b.disabled = false; b.textContent = 'Send to #TheBox'; }
   };
