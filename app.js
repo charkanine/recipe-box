@@ -144,7 +144,7 @@ function photoSaid(id, text, undo) { // the message sits inside Edit Photos whil
 const setPhotos = (id, f) => { const r = byId(id); return r ? put('recipes', {...r, photos: f(r.photos)}) : Promise.resolve(false); };
 const photoBusy = (id, what) => { S.shooting = what ? id : ''; S.swapping = what; render(); if (S.pbox === id && $('box').open) photoBox(id); };
 async function savePhotos(id, files) { // shrinks and uploads, skipping any that won't open
-  const got = []; try { for (const f of files) { const b = await shrink(f).catch(() => null); if (b) got.push(await upload(b)); else toast(`I can’t get ${f.name} open, hon. Try a JPEG or PNG.`); } } catch (e) { fail(e); } return got;
+  const got = []; try { for (const f of files) { const b = await shrink(f).catch(() => null); if (b) got.push(await upload(b)); else toast(`I can’t get ${f.name} open for #TheBox, hon. Try a JPEG or PNG.`); } } catch (e) { fail(e); } return got;
 }
 async function addPhotos(id, files) {
   if (!files.length || !byId(id) || S.shooting) return; S.pmsg = null; photoBusy(id, 'add'); const got = await savePhotos(id, files), ok = got.length && await setPhotos(id, L => [...L, ...got]); photoBusy(id, '');
@@ -630,7 +630,7 @@ Reply with only JSON: {"recipes":[{"title":"Headline Case","servings":"4","time"
 // ---------- dialogs ----------
 const box = h => { $('box').innerHTML = h; $('box').open || $('box').showModal(); };
 // Who added a recipe: a first name and last initial, remembered on this device so it's typed once.
-const NOWHO = 'And who’s this from, hon? I need a first name and last initial.';
+const NOWHO = '#TheBox will ask who this is from, hon. I need a first name and last initial.';
 const whoHtml = (p, said) => `<label class="f">${said}<input id="${p}-first" autocomplete="given-name" autocapitalize="words" maxlength="40"></label><label class="f">Last initial<input id="${p}-last" autocomplete="off" autocapitalize="characters" maxlength="1"></label>`;
 const whoFill = (p, name) => { const m = /^(.*\S)\s+(\p{L})\.?$/u.exec(name || ''); $(p + '-first').value = m ? m[1] : name || ''; $(p + '-last').value = m ? m[2] : ''; };
 const whoRead = p => C.who($(p + '-first').value, $(p + '-last').value), whoBlank = p => !($(p + '-first').value + $(p + '-last').value).trim();
@@ -648,7 +648,7 @@ function openEdit(r, back) {
 }
 const formVals = () => Object.fromEntries(['title', 'folder', 'servings', 'time', 'source', 'tags', 'ingredients', 'steps', 'notes', 'vof', 'variant'].map(k => [k, $('e-' + k).value]));
 const drawPhotos = () => { $('e-photos').innerHTML = S.edit.photos.map((p, i) => `<figure><img alt="" src="${esc(p.url || pid(p.id))}"><button type="button" data-act="rmphoto" data-i="${i}">Remove</button></figure>`).join(''); };
-$('e-file').onchange = async e => { const ed = S.edit; for (const f of await picked(e)) try { const b = await shrink(f); ed.photos.push({blob: b, url: URL.createObjectURL(b)}); } catch { toast(`I can’t get ${f.name} open, hon. Try a JPEG or PNG.`); } if (S.edit === ed) drawPhotos(); };
+$('e-file').onchange = async e => { const ed = S.edit; for (const f of await picked(e)) try { const b = await shrink(f); ed.photos.push({blob: b, url: URL.createObjectURL(b)}); } catch { toast(`I can’t get ${f.name} open for #TheBox, hon. Try a JPEG or PNG.`); } if (S.edit === ed) drawPhotos(); };
 function moreBox() {
   box(`<h2>Folders and backup</h2><ul class="pickl">${folders().map((f, i) => `<li class="row" style="flex-wrap:nowrap;padding:5px 0"><input id="fn${i}" value="${esc(f)}" aria-label="Folder name"><button style="width:auto;border:1.5px solid var(--line);border-radius:10px;padding:0 14px" data-act="refold" data-f="${esc(f)}" data-i="${i}">Rename</button><button style="width:auto;border:0;padding:0 8px;color:var(--hot)" data-act="unfold" data-f="${esc(f)}">Remove</button></li>`).join('')}</ul><form id="nf" class="row" style="flex-wrap:nowrap"><input id="nfname" placeholder="New folder name" aria-label="New folder name"><button>Add</button></form><p class="soft" style="margin-top:8px">Remove a folder and its recipes stay put, hon. I just move them to Unsorted.</p><h3 style="margin-top:26px">Backup</h3><p style="margin:6px 0 12px">Save the recipes as a file you can import here again, or save a full copy that has the photos too.</p><div class="row">${dl ? '<button class="go" data-act="backup">Save a backup</button><button data-act="fullcopy">Save a full copy with photos</button>' : ''}<button data-act="close">Done</button></div>`);
   $('nf').onsubmit = e => { e.preventDefault(); const v = $('nfname').value.trim(); if (v && !folders().includes(v)) putMeta({folders: [...S.meta.folders, v]}); moreBox(); };
@@ -935,10 +935,10 @@ const FILES = {pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-off
 const drawMat = () => { $('m-list').innerHTML = OUT.files.map((x, i) => `<figure>${x.url ? `<img alt="Photo ${i + 1}" src="${esc(x.url)}">` : `<div class="mfile">${esc(x.name)}</div>`}<button type="button" data-act="rmmat" data-i="${i}" aria-label="Remove ${esc(x.name)}">Remove</button></figure>`).join(''); };
 async function addFiles(files) {
   for (const f of [...files]) {
-    if (OUT.files.length >= 12) { toast('I’ve only got two hands, hon. You can send up to 12 at a time.'); break; }
+    if (OUT.files.length >= 12) { toast('I’ve only got two hands, hon. #TheBox takes up to 12 at a time.'); break; }
     const type = FILES[f.name.split('.').pop().toLowerCase()];
-    if (isImg(f)) try { const b = await shrink(f, 2000); OUT.files.push({file: b, name: f.name, url: URL.createObjectURL(b)}); } catch { toast(`I can’t get ${f.name} open, hon. Try a JPEG or PNG.`); }
-    else if (type) OUT.files.push({file: new Blob([f], {type}), name: f.name}); else toast(`I can’t take ${f.name}, hon. Photos, PDFs, Word and text files work.`);
+    if (isImg(f)) try { const b = await shrink(f, 2000); OUT.files.push({file: b, name: f.name, url: URL.createObjectURL(b)}); } catch { toast(`I can’t get ${f.name} open for #TheBox, hon. Try a JPEG or PNG.`); }
+    else if (type) OUT.files.push({file: new Blob([f], {type}), name: f.name}); else toast(`#TheBox won’t take ${f.name}, hon. Photos, PDFs, Word and text files work.`);
   }
   drawMat();
 }
@@ -956,9 +956,9 @@ $('m-who').innerHTML = whoHtml('m', 'Your first name');
 $('m-pick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f); };
 $('m-form').onsubmit = async e => {
   e.preventDefault(); const src = S.src, s = {kind: 'material', from: whoRead('m'), message: $('m-msg').value.trim(), website: $('m-site').value}; let title = '';
-  if (src === 'web') { const m = $('m-link').value.trim().match(/^(?:https?:\/\/)?((?:[\w-]+\.)+[a-z]{2,}(?:[\/?#]\S*)?)$/i); if (!m) return toast('I need the whole link, hon. Paste the full address of the recipe’s page.'); s.link = 'https://' + m[1]; title = m[1].replace(/^www\./, '').split('/')[0]; }
-  else if (src === 'text') { s.text = $('m-paste').value.trim(); if (!s.text) return toast('I need something to read, hon. Paste a recipe first.'); title = s.text.split('\n')[0].slice(0, 60); }
-  else { if (!OUT.files.length) return toast(src === 'photo' ? 'My hands are empty, hon. Choose a photo first.' : 'My hands are empty, hon. Choose a file first.'); title = src === 'photo' ? 'Photo' : OUT.files[0].name.replace(/\.\w+$/, ''); }
+  if (src === 'web') { const m = $('m-link').value.trim().match(/^(?:https?:\/\/)?((?:[\w-]+\.)+[a-z]{2,}(?:[\/?#]\S*)?)$/i); if (!m) return toast('#TheBox wants the whole link, hon. Paste the full address of the recipe’s page.'); s.link = 'https://' + m[1]; title = m[1].replace(/^www\./, '').split('/')[0]; }
+  else if (src === 'text') { s.text = $('m-paste').value.trim(); if (!s.text) return toast('#TheBox needs something to read, hon. Paste a recipe first.'); title = s.text.split('\n')[0].slice(0, 60); }
+  else { if (!OUT.files.length) return toast(src === 'photo' ? 'I can’t bring #TheBox an empty tray, hon. Choose a photo first.' : 'I can’t bring #TheBox an empty tray, hon. Choose a file first.'); title = src === 'photo' ? 'Photo' : OUT.files[0].name.replace(/\.\w+$/, ''); }
   if (!s.from) return whoMiss('m');
   const dup = s.link && !s.message && Family.sent().find(x => x.link === s.link);
   if (dup) return sentBox('I’ve Already Got That One, Hon', `<p>You sent me this link on ${esc(sentAt(dup.at))}, and it arrived. It’s right here under my coffee cup.</p><p class="q">You’re all set.</p><p style="margin-top:9px">It’ll show up in the cookbook once #TheBox looks it over, and nobody rushes #TheBox. To send it again anyway, add a note.</p>`);
@@ -973,8 +973,8 @@ $('eform').onsubmit = async e => { // a typed recipe, or a suggested change to o
   e.preventDefault(); const b = $('esave'), ed = S.edit, v = formVals(), from = whoRead('e'), message = $('e-msg').value.trim(), o = ed.base;
   if (!o) v.title = C.headline(v.title);
   const r = C.norm({...v, est: !!o?.est && o.servings === v.servings.trim(), variantOf: o?.variantOf || '', variant: o?.variant || '', ingredients: lines(v.ingredients), steps: lines(v.steps)}), keepPhotos = ed.photos.filter(p => p.id).map(p => p.id), add = ed.photos.filter(p => p.blob).map(p => p.blob);
-  if (add.length > 12) return toast('I’ve only got two hands, hon. You can send up to 12 photos at a time.');
-  if (o && !message && !add.length && keepPhotos.length === o.photos.length && ['title', 'folder', 'servings', 'time', 'source', 'notes', 'tags', 'ingredients', 'steps'].every(k => String(r[k]).trim() === String(o[k]).trim())) return toast('Looks the same to me, hon. Nothing has changed yet.');
+  if (add.length > 12) return toast('I’ve only got two hands, hon. #TheBox takes up to 12 photos at a time.');
+  if (o && !message && !add.length && keepPhotos.length === o.photos.length && ['title', 'folder', 'servings', 'time', 'source', 'notes', 'tags', 'ingredients', 'steps'].every(k => String(r[k]).trim() === String(o[k]).trim())) return toast('#TheBox will say it looks the same, hon. Nothing has changed yet.');
   if (!from) return whoMiss('e');
   r.by = o ? o.by : from; // a change keeps the name of whoever added it first
   b.disabled = true; b.textContent = 'Sending…';
@@ -993,17 +993,17 @@ function phOpen(id) {
   <p class="soft">I’ll run it back to the boss, hon. #TheBox looks it over, then it goes in the cookbook.</p><div class="foot"><button class="go" id="p-send">Send to #TheBox</button><button type="button" data-act="close">Cancel</button></div></form>`);
   whoFill('p', Family.name()); $('box').scrollTop = 0; phDraw();
   $('p-pick').onchange = async e => {
-    const ph = PH; for (const f of await picked(e)) { if (ph.files.length >= 12) { toast('I’ve only got two hands, hon. You can send up to 12 at a time.'); break; } try { const b = await shrink(f, 2000); ph.files.push({b, url: URL.createObjectURL(b)}); } catch { toast(`I can’t get ${f.name} open, hon. Try a JPEG or PNG.`); } }
+    const ph = PH; for (const f of await picked(e)) { if (ph.files.length >= 12) { toast('I’ve only got two hands, hon. #TheBox takes up to 12 at a time.'); break; } try { const b = await shrink(f, 2000); ph.files.push({b, url: URL.createObjectURL(b)}); } catch { toast(`I can’t get ${f.name} open for #TheBox, hon. Try a JPEG or PNG.`); } }
     if (PH === ph) phDraw();
   };
   $('p-form').onsubmit = async e => {
     e.preventDefault(); const ph = PH, from = whoRead('p'), b = $('p-send');
-    if (!ph.files.length) return toast('My hands are empty, hon. Choose a photo first.');
+    if (!ph.files.length) return toast('I can’t bring #TheBox an empty tray, hon. Choose a photo first.');
     if (!from) return whoMiss('p');
     b.disabled = true; b.textContent = 'Sending…';
     try { // sent as a change that only touches photos
       await Family.send({kind: 'change', id: ph.send ||= Family.newId(), recipeId: r.id, title: 'Photo for ' + r.title, from, message: $('p-msg').value.trim(), recipe: {photosOnly: true, title: r.title, replace: ph.swap}, keepPhotos: r.photos.filter(p => p !== ph.swap), website: $('p-site').value}, ph.files.map(x => x.b));
-      if (PH === ph) thanks(from, 'Your photo for ' + r.title); else toast('Your photo made it to my kitchen, hon.'); return;
+      if (PH === ph) thanks(from, 'Your photo for ' + r.title); else toast('Your photo made it to my kitchen, hon. #TheBox looks it over next.'); return;
     } catch (x) { oops(x.message); }
     if (PH === ph) { b.disabled = false; b.textContent = 'Send to #TheBox'; }
   };
