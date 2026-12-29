@@ -709,7 +709,7 @@ document.addEventListener('visibilitychange', () => { holdScreen(); });
 document.addEventListener('click', () => { holdScreen(); });
 function drawCook() {
   const {r, i, st} = ck;
-  $('cook').innerHTML = `<div class="ckb"><strong class="grow">${esc(r.title)}</strong><span>${i + 1} of ${st.length}</span><button data-act="endcook">Close</button></div><div class="ck"><div><p class="big">${stepHtml(st[i])}</p></div><div class="side"><h3>Ingredients${S.k !== 1 ? ` for ${C.fmt(baseN(r) * S.k)}` : ''}</h3>${ingHtml(r, S.k, 'c')}</div></div><div class="ckb"><button data-act="ckgo" data-n="-1" ${i ? '' : 'disabled'}>Back</button><button class="go" data-act="ckgo" data-n="1">${i < st.length - 1 ? 'Next step' : 'Finish'}</button></div>`; drawTimers();
+  $('cook').innerHTML = `<div class="ckb"><strong class="grow">${esc(r.title)}</strong><span>${i + 1} of ${st.length}</span><button data-act="endcook">Close</button></div><div class="ck"><div><p class="big">${stepHtml(st[i])}</p></div><div class="side"><h3>Ingredients${S.k !== 1 ? ` for ${C.fmt(baseN(r) * S.k)}` : ''}</h3>${ingHtml(r, S.k, 'c')}</div></div><div class="ckb"><button class="backb" data-act="ckgo" data-n="-1" ${i ? '' : 'disabled'}><span aria-hidden="true">&lt;</span> Back</button><button class="go" data-act="ckgo" data-n="1">${i < st.length - 1 ? 'Next step' : 'Finish'}</button></div>`; drawTimers();
 }
 const endCook = () => { ck = null; $('cook').close(); };
 $('cook').addEventListener('close', () => { ck = null; drawTimers(); holdScreen(); });
