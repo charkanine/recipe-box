@@ -35,7 +35,7 @@ const Family = (() => {
   // ---------- sending to Ryan ----------
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   const b64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(Error('read')); r.readAsDataURL(f); });
-  const SAY = {size: 'That won’t fit through my kitchen door, hon. It’s too big to send, so try fewer or smaller files.', files: 'I can’t take one of those files, hon. Photos, PDFs, Word and text files work.', busy: 'I’m buried in recipes today, hon. That one didn’t go through, so try again tomorrow.'};
+  const SAY = {size: 'That won’t fit through my kitchen door, hon. It’s too big for #TheBox, so try fewer or smaller files.', files: '#TheBox won’t take one of those files, hon. Photos, PDFs, Word and text files work.', busy: '#TheBox is buried in recipes today, hon. That one didn’t go through, so try again tomorrow.'};
   const sent = () => { const L = load('sent', []); return Array.isArray(L) ? L.filter(x => x && Date.now() - x.at < 14 * 864e5) : []; }; // what this device sent in the last two weeks
   async function send(s, files = []) { // the same id is used for every try, so a retry never arrives twice
     const to = window.RECIPE_BOX?.sendTo; if (!to) throw Error('Boss’s orders, hon. #TheBox isn’t taking recipes yet.');
@@ -45,8 +45,8 @@ const Family = (() => {
       const body = JSON.stringify({...s, files: await Promise.all(files.map(async f => ({type: f.type, data: await b64(f)})))});
       const go = async () => (await fetch(to, {method: 'POST', body, signal: stop.signal})).json(); // sent as plain text, which Google's script service accepts from other sites
       r = await go().catch(async e => { if (stop.signal.aborted) throw e; await new Promise(k => setTimeout(k, 1500)); return go(); }); // it may have arrived with only the answer lost, so ask once more
-    } catch { throw Error('I can’t tell if that made it to my kitchen, hon. Check your connection and press Send again. It won’t arrive twice.'); } finally { clearTimeout(t); }
-    if (!r.ok) throw Error(SAY[r.error] || 'That one didn’t make it to my kitchen, hon. Try again in a minute.');
+    } catch { throw Error('I can’t tell if that made it to #TheBox, hon. Check your connection and press Send again. It won’t arrive twice.'); } finally { clearTimeout(t); }
+    if (!r.ok) throw Error(SAY[r.error] || 'That one didn’t make it to #TheBox, hon. Try again in a minute.');
     if (s.from) try { keep('name', s.from); } catch {}
     try { keep('sent', [{title: s.title || 'Recipe', link: s.link || '', at: Date.now()}, ...sent()].slice(0, 30)); } catch {}
   }
