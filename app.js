@@ -942,7 +942,14 @@ async function addFiles(files) {
   }
   drawMat();
 }
-const thanks = (from, what) => { try { $('toast').hidePopover(); } catch {} box(`<h2>Sent to #TheBox</h2><p style="margin:12px 0 20px">Thanks${from ? ', ' + esc(from) : ''}! ${esc(what)} will show up here once #TheBox looks it over and adds it.</p><div class="row"><button class="go" data-act="close">Done</button></div>`); };
+// The note after sending, and a short list on the Add page, so nobody has to wonder if it arrived.
+const oops = m => { toast(m); clearTimeout(toastT); toastT = setTimeout(() => { try { $('toast').hidePopover(); } catch {} }, 9000); }; // a failed send stays up longer
+const sentAt = t => new Date(t).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+const sentBox = (h, p) => { try { $('toast').hidePopover(); } catch {} box(`<h2>${h}</h2><p style="margin:12px 0 20px">${p}</p><div class="row"><button class="go" data-act="close">Done</button></div>`); };
+const thanks = (from, what) => { drawSent(); sentBox('#TheBox Got It!', `Thanks, ${esc(from.replace(/ \S+$/, ''))}! ${esc(what)} arrived, so there’s no need to send it again. It will show up in the cookbook after #TheBox looks it over.`); };
+$('addhome').insertAdjacentHTML('beforeend', '<div id="m-sent" style="margin-top:28px"></div>');
+function drawSent() { const L = Family.sent(); $('m-sent').innerHTML = L.length ? `<h3>Already Sent</h3><p class="soft" style="margin-top:4px">These arrived safely. Recipes show up in the cookbook after #TheBox looks them over.</p><ul style="list-style:none;padding:0;margin:10px 0 0">${L.slice(0, 5).map(x => `<li style="border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere"><strong>${esc(x.title)}</strong><br><small class="soft">Sent ${esc(sentAt(x.at))}</small></li>`).join('')}</ul>` : ''; }
+drawSent();
 $('m-who').innerHTML = whoHtml('m', 'Your first name');
 $('m-pick').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f); };
 $('m-form').onsubmit = async e => {
@@ -951,11 +958,13 @@ $('m-form').onsubmit = async e => {
   else if (src === 'text') { s.text = $('m-paste').value.trim(); if (!s.text) return toast('Paste a recipe first.'); title = s.text.split('\n')[0].slice(0, 60); }
   else { if (!OUT.files.length) return toast(src === 'photo' ? 'Choose a photo first.' : 'Choose a file first.'); title = src === 'photo' ? 'Photo' : OUT.files[0].name.replace(/\.\w+$/, ''); }
   if (!s.from) return whoMiss('m');
+  const dup = s.link && !s.message && Family.sent().find(x => x.link === s.link);
+  if (dup) return sentBox('#TheBox Already Has It', `You sent this link on ${esc(sentAt(dup.at))}, and it arrived. It will show up in the cookbook after #TheBox looks it over. To send it again anyway, add a note.`);
   const b = $('m-send'); b.disabled = true; b.textContent = 'Sending…';
   try {
     await Family.send({...s, title, id: OUT.id ||= Family.newId()}, src === 'web' || src === 'text' ? [] : OUT.files.map(x => x.file));
     OUT.id = ''; OUT.files = []; $('m-link').value = $('m-paste').value = $('m-msg').value = ''; drawMat(); location.hash = 'add'; thanks(s.from, 'Your recipe');
-  } catch (x) { toast(x.message); }
+  } catch (x) { oops(x.message); }
   b.disabled = false; b.textContent = 'Send to #TheBox';
 };
 $('eform').onsubmit = async e => { // a typed recipe, or a suggested change to one
@@ -967,7 +976,7 @@ $('eform').onsubmit = async e => { // a typed recipe, or a suggested change to o
   if (!from) return whoMiss('e');
   r.by = o ? o.by : from; // a change keeps the name of whoever added it first
   b.disabled = true; b.textContent = 'Sending…';
-  try { await Family.send({kind: o ? 'change' : 'new', id: ed.send ||= Family.newId(), recipeId: ed.id || '', title: r.title, from, message, recipe: r, keepPhotos, website: $('e-site').value}, add); $('edit').close(); S.edit = null; thanks(from, o ? 'Your change to ' + r.title : r.title); } catch (x) { toast(x.message); }
+  try { await Family.send({kind: o ? 'change' : 'new', id: ed.send ||= Family.newId(), recipeId: ed.id || '', title: r.title, from, message, recipe: r, keepPhotos, website: $('e-site').value}, add); $('edit').close(); S.edit = null; thanks(from, o ? 'Your change to ' + r.title : r.title); } catch (x) { oops(x.message); }
   b.disabled = false; b.textContent = 'Send to #TheBox';
 };
 
@@ -993,7 +1002,7 @@ function phOpen(id) {
     try { // sent as a change that only touches photos
       await Family.send({kind: 'change', id: ph.send ||= Family.newId(), recipeId: r.id, title: 'Photo for ' + r.title, from, message: $('p-msg').value.trim(), recipe: {photosOnly: true, title: r.title, replace: ph.swap}, keepPhotos: r.photos.filter(p => p !== ph.swap), website: $('p-site').value}, ph.files.map(x => x.b));
       if (PH === ph) thanks(from, 'Your photo for ' + r.title); else toast('Your photo was sent.'); return;
-    } catch (x) { toast(x.message); }
+    } catch (x) { oops(x.message); }
     if (PH === ph) { b.disabled = false; b.textContent = 'Send to #TheBox'; }
   };
 }
